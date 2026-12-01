@@ -7,6 +7,7 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native'
 import { avaliarSessao, registrarDor } from '../../api/avaliacoes'
 import { finalizarSessao } from '../../api/sessoes'
 import { CardAvaliacaoSessao, SeletorDor } from '../../components/avaliacoes'
+import { CheckinRegioes } from '../../components/lesoes'
 import { Button, ErrorState, Loading, OptionCard, SectionHeader } from '../../components/ui'
 import { toApiError } from '../../lib/api'
 import { kg } from '../../lib/format'
@@ -58,6 +59,7 @@ export function ResumoSessaoScreen({ route, navigation }: NativeStackScreenProps
         </View>
       )}
 
+      <CheckinRegioes sessaoId={sessaoId} />
       <PosTreino sessaoId={sessaoId} itens={r.sessao.itens} />
 
       {r.sessao.treino_id && (

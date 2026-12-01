@@ -4,6 +4,7 @@ import { ChevronRight, Eye, KeyRound, LogOut, Pencil, Sparkles, Target, Trash2, 
 import { useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { excluirConta, getResumo } from '../../api/usuarios'
+import { RegioesSensiveis } from '../../components/lesoes'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { AppHeader, Button, Divider, Screen } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
@@ -89,6 +90,8 @@ export function PerfilScreen() {
             ))}
           </View>
         )}
+
+        <RegioesSensiveis />
 
         <Divider />
 

@@ -6,11 +6,13 @@ import { getSubstitutosNaSessao } from '../api/sessoes'
 import { getSubstitutosDaPrescricao } from '../api/treinos'
 import { toApiError } from '../lib/api'
 import { diasSemanaTexto, resumoAlvos } from '../lib/format'
+import { ehFortalecimento } from '../lib/lesoes'
 import { listaDeMotivos, reducaoVolume } from '../lib/volume'
 import { colors } from '../lib/theme'
 import type { Exercicio, OrigemPlano } from '../types/domain'
 import type { TreinoItem, TreinoResumo } from '../types/treinos'
 import { ExercicioMidia, miniaturaExercicio } from './ExercicioMidia'
+import { useFasesLesoes } from './lesoes'
 import { Button, EmptyState, ErrorState, Loading } from './ui'
 import { BottomSheet } from './ui/BottomSheet'
 
@@ -60,10 +62,17 @@ export function TreinoCard({ treino, onPress, destaque }: { treino: TreinoResumo
 /** Linha de exercício no formato "Workout Activity" do kit: miniatura, nome e alvos. */
 export function ItemTreinoLinha({ item, posicao, direita, onPress }: { item: TreinoItem; posicao: number; direita?: ReactNode; onPress?: () => void }) {
   const thumb = miniaturaExercicio(item.exercicio)
+  const fases = useFasesLesoes()
+  const fortalecimento = ehFortalecimento(item.exercicio.papeis_lesao, new Set((fases.data ?? []).map((f) => f.regiao_corpo)))
   return (
     <Pressable onPress={onPress} disabled={!onPress} className="flex-row items-center gap-4 rounded-3xl bg-surface p-3 active:opacity-80 dark:bg-surface-dark">
       <ExercicioMidia uri={thumb} tamanho={64} raio={16} />
       <View className="flex-1 gap-1">
+        {fortalecimento && (
+          <View className="self-start rounded-full bg-success/20 px-2 py-0.5">
+            <Text className="font-bold text-xs text-success">Fortalecimento</Text>
+          </View>
+        )}
         <Text className="font-bold text-base text-ink dark:text-ink-dark" numberOfLines={2}>
           {posicao}. {item.exercicio.nome}
         </Text>

@@ -1,5 +1,5 @@
 import { api } from '../lib/api'
-import type { Exercicio } from '../types/domain'
+import type { Exercicio, RegiaoCorpo, ResultadoCheckin } from '../types/domain'
 import type { HojeTreinos, Periodo, ResultadosTreino, ResumoSessao, SerieRequest, Sessao, SubstituicaoSessaoRequest } from '../types/sessoes'
 
 export const getHojeTreinos = async () => (await api.get<HojeTreinos>('/hoje')).data
@@ -26,6 +26,10 @@ export const getSubstitutosNaSessao = async (id: string, exercicioId: string) =>
 /** Troca um exercício só nesta sessão, ou também no treino com `aplicar_no_treino`. Apaga as séries do original. */
 export const substituirNaSessao = async (id: string, body: SubstituicaoSessaoRequest) =>
   (await api.post<Sessao>(`/sessoes/${id}/substituicoes`, body)).data
+
+/** Dor por região com lesão ativa depois do treino finalizado (F5). Repetir na mesma sessão substitui. */
+export const enviarCheckinsLesao = async (id: string, checkins: { regiao_corpo: RegiaoCorpo; nivel_dor: number }[]) =>
+  (await api.post<ResultadoCheckin[]>(`/sessoes/${id}/checkins-lesao`, { checkins })).data
 
 export const finalizarSessao = async (id: string) => (await api.post<ResumoSessao>(`/sessoes/${id}/finalizar`)).data
 
