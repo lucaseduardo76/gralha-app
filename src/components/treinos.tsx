@@ -12,7 +12,7 @@ import { colors } from '../lib/theme'
 import type { Exercicio, OrigemPlano } from '../types/domain'
 import type { TreinoItem, TreinoResumo } from '../types/treinos'
 import { ExercicioMidia, miniaturaExercicio } from './ExercicioMidia'
-import { useFasesLesoes } from './lesoes'
+import { useFasesLesoes } from '../hooks/useFasesLesoes'
 import { Button, EmptyState, ErrorState, Loading } from './ui'
 import { BottomSheet } from './ui/BottomSheet'
 

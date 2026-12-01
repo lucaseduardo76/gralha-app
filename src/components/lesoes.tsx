@@ -6,7 +6,8 @@ import { Text, View } from 'react-native'
 import { getPlanoIa } from '../api/ia'
 import { enviarCheckinsLesao } from '../api/sessoes'
 import { listarTreinos } from '../api/treinos'
-import { getFasesLesoes, liberarRegiao, retomarRegiao } from '../api/usuarios'
+import { liberarRegiao, retomarRegiao } from '../api/usuarios'
+import { useFasesLesoes } from '../hooks/useFasesLesoes'
 import { toApiError } from '../lib/api'
 import { dataCurta } from '../lib/format'
 import { alertaProfissional, EXPLICACAO_FASE, faseMaisNovaQuePlano, FASE_LABEL, mensagemMudancaFase } from '../lib/lesoes'
@@ -16,11 +17,6 @@ import { REGIAO_LABEL, type FaseRegiao, type RegiaoCorpo, type ResultadoCheckin 
 import { corDaDor, SeletorDor } from './avaliacoes'
 import { ConfirmSheet } from './treinos'
 import { Button, Chip, SectionHeader } from './ui'
-
-/** Regiões com lesão ativa e suas fases. A mesma queryKey serve o Perfil, o fim do treino e o rótulo dos treinos. */
-export function useFasesLesoes() {
-  return useQuery({ queryKey: ['lesoes-fases'], queryFn: getFasesLesoes })
-}
 
 /** Quando a fase muda, o plano da IA precisa ser gerado de novo para refletir a regra nova. */
 function invalidarDepoisDaFase(queryClient: ReturnType<typeof useQueryClient>) {
