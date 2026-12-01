@@ -22,7 +22,7 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
   const queryClient = useQueryClient()
   const [confirmarExclusao, setConfirmarExclusao] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [troca, setTroca] = useState<{ itemId: string; exercicioId: string } | null>(null)
+  const [troca, setTroca] = useState<{ itemId: string } | null>(null)
   const [erroTroca, setErroTroca] = useState<string | null>(null)
 
   const treino = useQuery({ queryKey: ['treino', id], queryFn: () => getTreino(id) })
@@ -66,9 +66,9 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
     onError: (e) => setErroTroca(toApiError(e).message),
   })
 
-  const abrirTroca = (itemId: string, exercicioId: string) => {
+  const abrirTroca = (itemId: string) => {
     setErroTroca(null)
-    setTroca({ itemId, exercicioId })
+    setTroca({ itemId })
   }
 
   if (treino.isLoading) return <Loading />
@@ -137,7 +137,7 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
               onPress={() => navigation.navigate('ExercicioDetalhe', { id: item.exercicio.id, nome: item.exercicio.nome })}
               direita={
                 <Pressable
-                  onPress={() => abrirTroca(item.id, item.exercicio.id)}
+                  onPress={() => abrirTroca(item.id)}
                   accessibilityLabel={`Trocar ${item.exercicio.nome}`}
                   hitSlop={8}
                   className="h-10 w-10 items-center justify-center rounded-full bg-primary/15 active:opacity-70"
@@ -155,7 +155,7 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
       </ScrollView>
 
       <TrocarExercicioSheet
-        exercicioId={troca?.exercicioId ?? null}
+        contexto={troca ? { tipo: 'prescricao', prescricaoId: troca.itemId } : null}
         salvando={trocar.isPending}
         erro={erroTroca}
         onEscolher={(e) => trocar.mutate(e.id)}

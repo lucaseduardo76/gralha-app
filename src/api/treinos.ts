@@ -1,5 +1,5 @@
 import { api } from '../lib/api'
-import type { OrigemPlano, Prescricao } from '../types/domain'
+import type { Exercicio, OrigemPlano, Prescricao } from '../types/domain'
 import type { Treino, TreinoRequest, TreinoResumo } from '../types/treinos'
 
 export const listarTreinos = async (origem?: OrigemPlano) =>
@@ -14,6 +14,10 @@ export const atualizarTreino = async (id: string, body: TreinoRequest) => (await
 export async function excluirTreino(id: string): Promise<void> {
   await api.delete(`/treinos/${id}`)
 }
+
+/** Substitutos de um item do treino: mesma modalidade, só grupos que o dia já treina, sem os que já estão nele. */
+export const getSubstitutosDaPrescricao = async (prescricaoId: string) =>
+  (await api.get<Exercicio[]>(`/prescricoes/${prescricaoId}/substitutos`)).data
 
 /** Troca o exercício de um item do treino (`TreinoItem.id`) por um substituto; vale para manual e IA. */
 export const substituirPrescricao = async (prescricaoId: string, exercicioId: string) =>

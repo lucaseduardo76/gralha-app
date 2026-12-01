@@ -346,7 +346,7 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
       </View>
 
       <TrocarExercicioSheet
-        exercicioId={troca && !troca.novo ? troca.item.exercicio_id : null}
+        contexto={troca && !troca.novo ? { tipo: 'sessao', sessaoId: sessao.id, exercicioId: troca.item.exercicio_id } : null}
         erro={erroTroca}
         onEscolher={escolherSubstituto}
         onFechar={() => setTroca(null)}

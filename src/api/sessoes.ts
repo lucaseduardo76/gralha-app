@@ -1,4 +1,5 @@
 import { api } from '../lib/api'
+import type { Exercicio } from '../types/domain'
 import type { HojeTreinos, Periodo, ResultadosTreino, ResumoSessao, SerieRequest, Sessao, SubstituicaoSessaoRequest } from '../types/sessoes'
 
 export const getHojeTreinos = async () => (await api.get<HojeTreinos>('/hoje')).data
@@ -17,6 +18,10 @@ export const getSessao = async (id: string) => (await api.get<Sessao>(`/sessoes/
 
 export const salvarSeries = async (id: string, series: SerieRequest[]) =>
   (await api.put<Sessao>(`/sessoes/${id}/series`, { series })).data
+
+/** Substitutos de um exercício da sessão em andamento, pelo planejado da sessão (já com as trocas anteriores). */
+export const getSubstitutosNaSessao = async (id: string, exercicioId: string) =>
+  (await api.get<Exercicio[]>(`/sessoes/${id}/substitutos`, { params: { exercicio_id: exercicioId } })).data
 
 /** Troca um exercício só nesta sessão, ou também no treino com `aplicar_no_treino`. Apaga as séries do original. */
 export const substituirNaSessao = async (id: string, body: SubstituicaoSessaoRequest) =>

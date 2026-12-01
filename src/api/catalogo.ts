@@ -15,9 +15,6 @@ export async function listarExercicios(filtro: FiltroExercicios): Promise<Exerci
 
 export const getExercicio = async (id: string) => (await api.get<Exercicio>(`/exercicios/${id}`)).data
 
-/** Substitutos compatíveis (RF09): já respeitam grupo ou modalidade, equipamentos e lesões do usuário. */
-export const getSubstitutos = async (exercicioId: string) => (await api.get<Exercicio[]>(`/exercicios/${exercicioId}/substitutos`)).data
-
 export const listarGruposMusculares = async () => (await api.get<GrupoMuscular[]>('/grupos-musculares')).data
 
 // --- Admin (ROLE_ADMIN; usuário comum recebe 403) ---

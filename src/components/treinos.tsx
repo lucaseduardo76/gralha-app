@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, ChevronRight, SearchX, Sparkles } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
-import { getSubstitutos } from '../api/catalogo'
+import { getSubstitutosNaSessao } from '../api/sessoes'
+import { getSubstitutosDaPrescricao } from '../api/treinos'
 import { toApiError } from '../lib/api'
 import { diasSemanaTexto, resumoAlvos } from '../lib/format'
 import { colors } from '../lib/theme'
@@ -113,31 +114,39 @@ export function ConfirmSheet({
   )
 }
 
+/** De onde vem a troca: um item do treino ou um exercício da sessão em andamento. */
+export type ContextoTroca = { tipo: 'prescricao'; prescricaoId: string } | { tipo: 'sessao'; sessaoId: string; exercicioId: string }
+
 /**
- * Folha para trocar um exercício por um substituto compatível (RF09, RF14). Só lista e devolve a escolha: quem abre
- * decide o que fazer com ela (trocar no treino ou na sessão). `exercicioId` nulo fecha a folha.
+ * Folha para trocar um exercício por um substituto (RF09, RF14). A lista vem do planejamento do dia: mesma modalidade,
+ * só grupos que o dia já treina, respeitando lesões e equipamentos. Só lista e devolve a escolha: quem abre decide o
+ * que fazer com ela. `contexto` nulo fecha a folha.
  */
 export function TrocarExercicioSheet({
-  exercicioId,
+  contexto,
   onEscolher,
   onFechar,
   salvando,
   erro,
 }: {
-  exercicioId: string | null
+  contexto: ContextoTroca | null
   onEscolher: (exercicio: Exercicio) => void
   onFechar: () => void
   salvando?: boolean
   erro?: string | null
 }) {
   const substitutos = useQuery({
-    queryKey: ['substitutos', exercicioId],
-    queryFn: () => getSubstitutos(exercicioId!),
-    enabled: !!exercicioId,
+    queryKey:
+      contexto?.tipo === 'sessao'
+        ? ['substitutos', 'sessao', contexto.sessaoId, contexto.exercicioId]
+        : ['substitutos', 'prescricao', contexto?.prescricaoId],
+    queryFn: () =>
+      contexto!.tipo === 'sessao' ? getSubstitutosNaSessao(contexto!.sessaoId, contexto!.exercicioId) : getSubstitutosDaPrescricao(contexto!.prescricaoId),
+    enabled: !!contexto,
   })
 
   return (
-    <BottomSheet visible={!!exercicioId} onClose={onFechar} title="Trocar exercício">
+    <BottomSheet visible={!!contexto} onClose={onFechar} title="Trocar exercício">
       {substitutos.isLoading || salvando ? (
         <View className="h-40">
           <Loading />
