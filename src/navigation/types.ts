@@ -11,7 +11,8 @@ export type AuthStackParams = {
 
 export type TabsParams = {
   Hoje: undefined
-  Treinos: undefined
+  /** `aba` abre a lista já em "Meus treinos" ou "Treinos da IA" (ex.: depois de salvar um plano da IA). */
+  Treinos: { aba?: 'meus' | 'ia' } | undefined
   Progresso: undefined
   Catalogo: undefined
   Perfil: undefined

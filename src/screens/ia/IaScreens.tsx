@@ -336,7 +336,7 @@ export function IaRevisaoScreen({ route, navigation }: NativeStackScreenProps<Ap
       await Promise.all(
         [['treinos'], ['hoje'], ['plano-ia'], ['plano-ia-treinos', planoId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       )
-      navigation.navigate('Tabs', { screen: 'Treinos' })
+      navigation.navigate('Tabs', { screen: 'Treinos', params: { aba: 'ia' } })
     },
     onError: (e) => setErro(toApiError(e).message),
   })
