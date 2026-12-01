@@ -7,7 +7,10 @@ import { Urbanist_700Bold } from '@expo-google-fonts/urbanist/700Bold'
 import { useFonts } from 'expo-font'
 import { useEffect, useState } from 'react'
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
+import { QueryClient } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
@@ -16,15 +19,28 @@ import { AtualizacaoObrigatoria } from './src/components/AtualizacaoObrigatoria'
 import { AuthProvider } from './src/context/AuthContext'
 import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 import { loadApiUrl } from './src/lib/env'
+import { CHAVE_CACHE, devePersistir, IDADE_MAXIMA_CACHE_MS } from './src/lib/offline'
+import { ligarEstadoDaRede } from './src/lib/rede'
 import { colors } from './src/lib/theme'
 import { RootNavigator } from './src/navigation/RootNavigator'
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    // Erros 4xx não melhoram tentando de novo; falha de rede tenta 1x.
-    queries: { retry: (falhas, erro) => falhas < 1 && !(erro as { status?: number }).status, staleTime: 30_000 },
+    // Erros 4xx não melhoram tentando de novo; falha de rede tenta 1x. gcTime acompanha a idade do cache salvo: uma
+    // query recolhida da memória também sairia do cache persistido (F7).
+    queries: { retry: (falhas, erro) => falhas < 1 && !(erro as { status?: number }).status, staleTime: 30_000, gcTime: IDADE_MAXIMA_CACHE_MS },
   },
 })
+
+// F7: leitura sem internet. O cache das queries permitidas fica no AsyncStorage por até 7 dias.
+const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: CHAVE_CACHE })
+const persistOptions = {
+  persister,
+  maxAge: IDADE_MAXIMA_CACHE_MS,
+  dehydrateOptions: { shouldDehydrateQuery: (q: { state: { status: string }; queryKey: readonly unknown[] }) => q.state.status === 'success' && devePersistir(q.queryKey) },
+}
+
+ligarEstadoDaRede()
 
 function AppContent() {
   const { theme, palette } = useTheme()
@@ -54,13 +70,13 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <KeyboardProvider>
-          <QueryClientProvider client={queryClient}>
+          <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
             <ThemeProvider>
               <AuthProvider>
                 <AppContent />
               </AuthProvider>
             </ThemeProvider>
-          </QueryClientProvider>
+          </PersistQueryClientProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
