@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native'
-import Body, { type ExtendedBodyPart } from 'react-native-body-highlighter'
+import Body, { type ExtendedBodyPart, type Slug } from 'react-native-body-highlighter'
 import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg'
 import { useTheme } from '../context/ThemeContext'
 import { DIA_SEMANA_CURTO, diaEHora } from '../lib/format'
@@ -9,6 +9,9 @@ import { MUSCULOS_POR_GRUPO, partesDoCorpo, type ValorEixo } from '../lib/progre
 import { estadoRecuperacao, previsaoFutura } from '../lib/recuperacao'
 import { colors } from '../lib/theme'
 import type { RecuperacaoGrupo } from '../types/acompanhamento'
+
+/** Partes do desenho que não são grupos do catálogo. */
+const PARTES_NEUTRAS: Slug[] = ['head', 'hair', 'neck', 'hands', 'feet', 'knees', 'ankles']
 
 const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
@@ -87,7 +90,10 @@ export function CorpoRecuperacao({ grupos, feminino }: { grupos: RecuperacaoGrup
   const { palette } = useTheme()
   const [largura, setLargura] = useState(0)
   const [selecionado, setSelecionado] = useState<RecuperacaoGrupo | null>(null)
-  const partes = partesDoCorpo(grupos)
+  // Cabeça, cabelo, mãos, pés e articulações vêm com cores próprias no desenho; ficam num cinza translúcido que
+  // aparece tanto no cartão claro quanto no escuro.
+  const corNeutra = `${palette.muted}66`
+  const partes: ExtendedBodyPart[] = [...partesDoCorpo(grupos), ...PARTES_NEUTRAS.map((slug) => ({ slug, color: corNeutra }))]
 
   const aoTocar = (parte: ExtendedBodyPart) => {
     const grupo = grupos.find((g) => parte.slug && (MUSCULOS_POR_GRUPO[g.nome] ?? []).includes(parte.slug))
@@ -109,7 +115,8 @@ export function CorpoRecuperacao({ grupos, feminino }: { grupos: RecuperacaoGrup
   )
 
   const estado = selecionado ? estadoRecuperacao(selecionado.nivel_fadiga) : null
-  const previsao = selecionado ? previsaoFutura(selecionado.recuperado_em_estimado) : null
+  // Já "Recuperado" (abaixo da faixa de cansaço), a previsão de fadiga zero só confundiria.
+  const previsao = selecionado && estado?.rotulo !== 'Recuperado' ? previsaoFutura(selecionado.recuperado_em_estimado) : null
 
   return (
     <View className="gap-4" onLayout={(e: LayoutChangeEvent) => setLargura(e.nativeEvent.layout.width)}>
