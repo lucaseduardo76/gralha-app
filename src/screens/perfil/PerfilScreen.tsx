@@ -5,11 +5,14 @@ import { useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { excluirConta, getResumo } from '../../api/usuarios'
 import { RegioesSensiveis } from '../../components/lesoes'
+import { Sincronizacao } from '../../components/sincronizacao'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { AppHeader, Button, Divider, Screen } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
 import { toApiError } from '../../lib/api'
+import { limparDadosLocais } from '../../lib/dadosLocais'
+import { useFila } from '../../lib/fila'
 import { dataCurta, iniciais, kg } from '../../lib/format'
 import { APP_VERSION } from '../../lib/versao'
 import { colors } from '../../lib/theme'
@@ -23,6 +26,7 @@ export function PerfilScreen() {
   const [processando, setProcessando] = useState(false)
   const resumo = useQuery({ queryKey: ['perfil-resumo'], queryFn: getResumo })
   const [erro, setErro] = useState<string | null>(null)
+  const naoEnviados = useFila().length
 
   const sair = async () => {
     setProcessando(true)
@@ -34,6 +38,7 @@ export function PerfilScreen() {
     setProcessando(true)
     try {
       await excluirConta()
+      await limparDadosLocais()
       await encerrarSessaoLocal()
     } catch (e) {
       setErro(toApiError(e).message)
@@ -93,6 +98,8 @@ export function PerfilScreen() {
 
         <RegioesSensiveis />
 
+        <Sincronizacao />
+
         <Divider />
 
         <View className="gap-1">
@@ -120,7 +127,11 @@ export function PerfilScreen() {
       </ScrollView>
 
       <BottomSheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Sair" titleClassName="text-danger">
-        <Text className="text-center font-bold text-lg text-ink dark:text-ink-dark">Tem certeza de que quer sair?</Text>
+        <Text className="text-center font-bold text-lg text-ink dark:text-ink-dark">
+          {naoEnviados
+            ? `Você tem ${naoEnviados} ${naoEnviados === 1 ? 'registro não enviado' : 'registros não enviados'}. Sair mesmo assim?`
+            : 'Tem certeza de que quer sair?'}
+        </Text>
         <View className="flex-row gap-3">
           <View className="flex-1">
             <Button title="Cancelar" variant="secondary" onPress={() => setSheet(null)} />

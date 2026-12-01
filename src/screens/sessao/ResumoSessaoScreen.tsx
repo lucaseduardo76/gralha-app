@@ -10,7 +10,10 @@ import { CardAvaliacaoSessao, SeletorDor } from '../../components/avaliacoes'
 import { CheckinRegioes } from '../../components/lesoes'
 import { Button, ErrorState, Loading, OptionCard, SectionHeader } from '../../components/ui'
 import { toApiError } from '../../lib/api'
+import { adicionarNaFila, temPendencias } from '../../lib/fila'
 import { kg } from '../../lib/format'
+import { useOnline } from '../../lib/rede'
+import { uuid } from '../../lib/uuid'
 import { colors } from '../../lib/theme'
 import type { AppStackParams } from '../../navigation/types'
 import { LIMITE_DOR, type DorSessaoResposta } from '../../types/avaliacoes'
@@ -20,10 +23,13 @@ import type { ItemSnapshot } from '../../types/sessoes'
 export function ResumoSessaoScreen({ route, navigation }: NativeStackScreenProps<AppStackParams, 'ResumoSessao'>) {
   const { sessaoId } = route.params
   const resumo = useQuery({ queryKey: ['resumo-sessao', sessaoId], queryFn: () => finalizarSessao(sessaoId), staleTime: Infinity })
+  const online = useOnline()
 
   if (resumo.isLoading) return <Loading />
   if (resumo.isError || !resumo.data) return <ErrorState message={toApiError(resumo.error).message} onRetry={() => resumo.refetch()} />
   const r = resumo.data
+  // F7: sessão finalizada sem conexão (ou ainda na fila): dor e regiões vão pela fila; recordes e IA esperam a conexão.
+  const offline = !!r.local || !online || temPendencias(sessaoId)
 
   return (
     <ScrollView className="flex-1 bg-background dark:bg-background-dark" contentContainerStyle={{ padding: 24, gap: 20, paddingBottom: 48 }}>
@@ -59,8 +65,12 @@ export function ResumoSessaoScreen({ route, navigation }: NativeStackScreenProps
         </View>
       )}
 
-      <CheckinRegioes sessaoId={sessaoId} />
-      <PosTreino sessaoId={sessaoId} itens={r.sessao.itens} />
+      {offline && (
+        <Text className="text-center font-medium text-sm text-muted dark:text-muted-dark">Recordes e avaliação aparecem quando você estiver conectado.</Text>
+      )}
+
+      <CheckinRegioes sessaoId={sessaoId} offline={offline} />
+      <PosTreino sessaoId={sessaoId} itens={r.sessao.itens} offline={offline} />
 
       {r.sessao.treino_id && (
         <Button title="Ver resultados do treino" variant="secondary" icon={ChartLine} onPress={() => navigation.replace('Resultados', { treinoId: r.sessao.treino_id!, nome: r.sessao.nome_treino })} />
@@ -84,7 +94,7 @@ function Metrica({ icon, valor, rotulo }: { icon: ReactNode; valor: string; rotu
  * Pós-treino: pergunta a dor (0-10). Acima de 5 pede os exercícios que mais doeram, que o backend troca no treino por
  * substitutos mais adequados (ou retira). Depois mostra a avaliação da IA sobre o treino.
  */
-function PosTreino({ sessaoId, itens }: { sessaoId: string; itens: ItemSnapshot[] }) {
+function PosTreino({ sessaoId, itens, offline }: { sessaoId: string; itens: ItemSnapshot[]; offline: boolean }) {
   const queryClient = useQueryClient()
   const [nivel, setNivel] = useState<number | null>(null)
   const [etapa, setEtapa] = useState<'dor' | 'exercicios' | 'feito'>('dor')
@@ -92,11 +102,16 @@ function PosTreino({ sessaoId, itens }: { sessaoId: string; itens: ItemSnapshot[
   const [resultado, setResultado] = useState<DorSessaoResposta | null>(null)
 
   const dor = useMutation({
-    mutationFn: (ids: string[]) => registrarDor(sessaoId, nivel ?? 0, ids),
+    mutationFn: async (ids: string[]) => {
+      if (!offline) return registrarDor(sessaoId, nivel ?? 0, ids)
+      // F7: vai pela fila, depois do finalizar; as trocas de exercício acontecem quando o servidor receber.
+      await adicionarNaFila({ id: uuid(), tipo: 'dor_sessao', sessao_id: sessaoId, corpo: { nivel_dor: nivel ?? 0, exercicios_ids: ids } })
+      return null
+    },
     onSuccess: (r) => {
       setResultado(r)
       setEtapa('feito')
-      if (r.substituicoes.length > 0) {
+      if (r && r.substituicoes.length > 0) {
         queryClient.invalidateQueries({ queryKey: ['treinos'] })
         queryClient.invalidateQueries({ queryKey: ['treino'] })
         queryClient.invalidateQueries({ queryKey: ['hoje'] })
@@ -109,7 +124,7 @@ function PosTreino({ sessaoId, itens }: { sessaoId: string; itens: ItemSnapshot[
   const avaliacao = useQuery({
     queryKey: ['avaliacao-sessao', sessaoId],
     queryFn: () => avaliarSessao(sessaoId),
-    enabled: etapa === 'feito',
+    enabled: etapa === 'feito' && !offline,
     staleTime: Infinity,
     retry: false,
   })

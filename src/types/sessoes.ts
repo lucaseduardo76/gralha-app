@@ -61,6 +61,8 @@ export interface SubstituicaoSessaoRequest {
 
 export interface ResumoSessao {
   sessao: Sessao
+  /** Só no app (F7): resumo calculado no aparelho, de uma sessão finalizada sem conexão e ainda na fila. */
+  local?: boolean
   volume_total_kg: number
   series_concluidas: number
   exercicios_feitos: number

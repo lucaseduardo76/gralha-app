@@ -1,8 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import * as authApi from '../api/auth'
 import { getPerfil } from '../api/usuarios'
-import { onSessionExpired, refreshAccessToken } from '../lib/api'
+import { onSessionExpired, refreshAccessToken, toApiError } from '../lib/api'
+import { limparDadosLocais, NOME_USUARIO } from '../lib/dadosLocais'
 import { clearTokens, decodeToken, getAccessToken, getRefreshToken, saveTokens } from '../lib/token'
 import type { AuthResponse, Role } from '../types/auth'
 
@@ -53,8 +55,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const perfil = await getPerfil()
         const token = (await getAccessToken()) ?? (await refreshAccessToken())
         setUsuario(token ? usuarioDoToken(token, perfil.nome) : null)
-      } catch {
-        await clearTokens()
+        await AsyncStorage.setItem(NOME_USUARIO, perfil.nome).catch(() => {})
+      } catch (e) {
+        if (toApiError(e).status) {
+          await clearTokens()
+          return
+        }
+        // F7: sem conexão o app abre com o token guardado (mesmo vencido: ele é renovado quando a rede voltar) e o
+        // último nome salvo. Só uma resposta do servidor recusando o token encerra a sessão.
+        const acesso = await getAccessToken()
+        const nome = (await AsyncStorage.getItem(NOME_USUARIO).catch(() => null)) ?? ''
+        setUsuario(acesso ? usuarioDoToken(acesso, nome) : null)
       } finally {
         setIsLoading(false)
       }
@@ -65,6 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const entrar = async (resposta: AuthResponse) => {
     await saveTokens(resposta.access_token, resposta.refresh_token)
+    await AsyncStorage.setItem(NOME_USUARIO, resposta.usuario.nome).catch(() => {})
+    // Restauração em outro aparelho (F7): tudo é buscado de novo para a conta que entrou.
+    void queryClient.invalidateQueries()
     setUsuario(usuarioDoToken(resposta.access_token, resposta.usuario.nome))
   }
 
@@ -72,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshToken = await getRefreshToken()
     // Best-effort: sem rede, a sessão local é encerrada mesmo assim.
     if (refreshToken) await authApi.logout(refreshToken).catch(() => undefined)
+    // Sair apaga os dados guardados no aparelho (a tela confirma antes se houver registros não enviados).
+    await limparDadosLocais()
     await encerrarSessaoLocal()
   }
 

@@ -9,6 +9,8 @@ import { listarTreinos } from '../api/treinos'
 import { liberarRegiao, retomarRegiao } from '../api/usuarios'
 import { useFasesLesoes } from '../hooks/useFasesLesoes'
 import { toApiError } from '../lib/api'
+import { adicionarNaFila } from '../lib/fila'
+import { uuid } from '../lib/uuid'
 import { dataCurta } from '../lib/format'
 import { alertaProfissional, EXPLICACAO_FASE, faseMaisNovaQuePlano, FASE_LABEL, mensagemMudancaFase } from '../lib/lesoes'
 import { colors } from '../lib/theme'
@@ -27,19 +29,23 @@ function invalidarDepoisDaFase(queryClient: ReturnType<typeof useQueryClient>) {
  * Fim do treino (F5): pergunta a dor de cada região com lesão ativa. O backend avalia as fases na hora; o app mostra
  * o que mudou e o alerta para procurar um profissional quando a dor for alta. Não aparece sem lesão ativa.
  */
-export function CheckinRegioes({ sessaoId }: { sessaoId: string }) {
+export function CheckinRegioes({ sessaoId, offline = false }: { sessaoId: string; offline?: boolean }) {
   const queryClient = useQueryClient()
   const fases = useFasesLesoes()
   const [niveis, setNiveis] = useState<Partial<Record<RegiaoCorpo, number>>>({})
   const [resultado, setResultado] = useState<ResultadoCheckin[] | null>(null)
+  const [naFila, setNaFila] = useState(false)
 
   const enviar = useMutation({
-    mutationFn: () =>
-      enviarCheckinsLesao(
-        sessaoId,
-        (fases.data ?? []).map((f) => ({ regiao_corpo: f.regiao_corpo, nivel_dor: niveis[f.regiao_corpo]! })),
-      ),
+    mutationFn: async () => {
+      const checkins = (fases.data ?? []).map((f) => ({ regiao_corpo: f.regiao_corpo, nivel_dor: niveis[f.regiao_corpo]! }))
+      if (!offline) return enviarCheckinsLesao(sessaoId, checkins)
+      // F7: sem conexão vai pela fila; a mudança de fase e o alerta só existem depois que o servidor avaliar.
+      await adicionarNaFila({ id: uuid(), tipo: 'checkins_lesao', sessao_id: sessaoId, corpo: { checkins } })
+      return null
+    },
     onSuccess: async (r) => {
+      if (!r) return setNaFila(true)
       setResultado(r)
       await invalidarDepoisDaFase(queryClient)
     },
@@ -47,6 +53,14 @@ export function CheckinRegioes({ sessaoId }: { sessaoId: string }) {
 
   if (!fases.data?.length) return null
   const completo = fases.data.every((f) => niveis[f.regiao_corpo] !== undefined)
+
+  if (naFila)
+    return (
+      <View className="gap-2 rounded-3xl bg-surface p-5 dark:bg-surface-dark">
+        <Text className="font-bold text-lg text-ink dark:text-ink-dark">Regiões sensíveis registradas</Text>
+        <Text className="font-medium text-sm text-muted dark:text-muted-dark">As fases são atualizadas quando você estiver conectado.</Text>
+      </View>
+    )
 
   if (resultado) {
     const mudancas = resultado.map((r) => mensagemMudancaFase(r.regiao_corpo, r.fase_anterior, r.fase_atual)).filter((m): m is string => !!m)

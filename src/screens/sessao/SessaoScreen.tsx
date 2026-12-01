@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Dumbbell, Flag, Plus, Timer, Trash2, X } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
@@ -11,12 +11,16 @@ import { BotaoTrocar, ConfirmSheet, TrocarExercicioSheet } from '../../component
 import { Button, EmptyState, ErrorState, Loading } from '../../components/ui'
 import { useTheme } from '../../context/ThemeContext'
 import { toApiError } from '../../lib/api'
+import { SESSAO_LOCAL } from '../../lib/dadosLocais'
+import { adicionarNaFila, removerSessaoDaFila, temPendencias } from '../../lib/fila'
+import { resumoLocal, sessaoLocal } from '../../lib/sessao'
 import { kg, parseNumero, resumoAlvos } from '../../lib/format'
 import { colors } from '../../lib/theme'
 import { uuid } from '../../lib/uuid'
 import type { AppStackParams } from '../../navigation/types'
 import type { Exercicio } from '../../types/domain'
-import type { ItemSnapshot, Serie, SerieRequest, Sessao, UltimoResultado } from '../../types/sessoes'
+import type { HojeTreinos, ItemSnapshot, Serie, SerieRequest, Sessao, UltimoResultado } from '../../types/sessoes'
+import type { Treino } from '../../types/treinos'
 
 interface Linha {
   a: string // carga (peso_reps) | distância km (distancia_tempo) | duração s (sustentacao)
@@ -26,6 +30,14 @@ interface Linha {
 type Linhas = Record<string, Linha[]> // por exercicio_id, índice = numero_serie - 1
 
 const RASCUNHO = (id: string) => `sessao-rascunho:${id}`
+/** Sem resposta do servidor (rede): a ação vai para a fila em vez de falhar. */
+const ehFalhaDeRede = (e: unknown) => !toApiError(e).status
+
+/**
+ * F7: a ação desta sessão vai pela fila quando não há conexão ou quando a sessão já tem algo na fila (a ordem
+ * precisa ser mantida: o servidor só conhece a sessão depois do iniciar_sessao).
+ */
+const pelaFila = (sessaoId: string) => !onlineManager.isOnline() || temPendencias(sessaoId)
 const AUTOSAVE_MS = 1200
 
 const CAMPOS = {
@@ -128,25 +140,51 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
   const sujo = useRef(false)
   const fecharDescanso = useCallback(() => setDescanso(null), [])
 
+  /** F7: monta a sessão a partir do treino em cache e enfileira o POST /sessoes com o horário real do início. */
+  const iniciarSemConexao = useCallback(
+    async (id: string): Promise<Sessao> => {
+      const hoje = queryClient.getQueryData<HojeTreinos>(['hoje'])
+      const treino = queryClient.getQueryData<Treino>(['treino', id]) ?? hoje?.treinos_do_dia.find((t) => t.treino.id === id)?.treino
+      if (!treino) throw { message: 'Este treino não está salvo no aparelho. Conecte-se para começar.' }
+      const iniciadaEm = new Date().toISOString()
+      const s = sessaoLocal(idNovo, treino, iniciadaEm, hoje?.ultimo_resultado_por_exercicio)
+      await AsyncStorage.setItem(SESSAO_LOCAL, JSON.stringify(s))
+      await adicionarNaFila({ id: uuid(), tipo: 'iniciar_sessao', sessao_id: s.id, corpo: { id: s.id, treino_id: id, iniciada_em: iniciadaEm } })
+      return s
+    },
+    [queryClient, idNovo],
+  )
+
   const carregar = useCallback(async () => {
     setCarregando(true)
     setErro(null)
     try {
       let s: Sessao | null
-      if (treinoId) {
+      const local = JSON.parse((await AsyncStorage.getItem(SESSAO_LOCAL)) ?? 'null') as Sessao | null
+      if (local && pelaFila(local.id)) {
+        // Sem conexão, ou com ações ainda na fila: a sessão do aparelho é a em andamento.
+        s = local
+        if (treinoId && local.treino_id !== treinoId) setAviso(`Você já tinha um treino em andamento (${local.nome_treino}). Continue ou descarte para começar outro.`)
+      } else if (treinoId) {
         try {
+          if (!onlineManager.isOnline()) throw new Error('offline')
           s = await iniciarSessao(idNovo, treinoId)
         } catch (e) {
           const err = toApiError(e)
           const outra = err.status === 409 ? (err.data?.sessao_id as string | undefined) : undefined
-          if (!outra) throw e
-          s = await getSessao(outra)
-          if (s.treino_id !== treinoId) setAviso(`Você já tinha um treino em andamento (${s.nome_treino}). Continue ou descarte para começar outro.`)
+          if (outra) {
+            s = await getSessao(outra)
+            if (s.treino_id !== treinoId) setAviso(`Você já tinha um treino em andamento (${s.nome_treino}). Continue ou descarte para começar outro.`)
+          } else if (!err.status) {
+            s = await iniciarSemConexao(treinoId)
+          } else throw e
         }
       } else {
-        s = await getSessaoEmAndamento()
+        s = onlineManager.isOnline() ? await getSessaoEmAndamento() : null
       }
       if (s) {
+        // Guarda a sessão para poder retomá-la sem conexão.
+        await AsyncStorage.setItem(SESSAO_LOCAL, JSON.stringify(s)).catch(() => {})
         const rascunho = await AsyncStorage.getItem(RASCUNHO(s.id))
         setLinhas(rascunho ? { ...linhasIniciais(s), ...(JSON.parse(rascunho) as Linhas) } : linhasIniciais(s))
         sujo.current = !!rascunho
@@ -158,7 +196,7 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
     } finally {
       setCarregando(false)
     }
-  }, [treinoId, idNovo, queryClient])
+  }, [treinoId, idNovo, queryClient, iniciarSemConexao])
 
   useEffect(() => {
     carregar()
@@ -170,10 +208,14 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
     AsyncStorage.setItem(RASCUNHO(sessao.id), JSON.stringify(linhas)).catch(() => {})
     setSalvando('pendente')
     const t = setTimeout(async () => {
+      const series = paraServidor(linhas, sessao.itens)
+      const enfileirar = () => adicionarNaFila({ id: uuid(), tipo: 'salvar_series', sessao_id: sessao.id, corpo: { series } })
       try {
-        await salvarSeries(sessao.id, paraServidor(linhas, sessao.itens))
+        if (pelaFila(sessao.id)) await enfileirar()
+        else await salvarSeries(sessao.id, series)
         setSalvando('ok')
-      } catch {
+      } catch (e) {
+        if (ehFalhaDeRede(e)) await enfileirar().catch(() => {})
         setSalvando('erro')
       }
     }, AUTOSAVE_MS)
@@ -210,11 +252,27 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
 
   const finalizar = useMutation({
     mutationFn: async () => {
-      await salvarSeries(sessao!.id, paraServidor(linhas, sessao!.itens))
-      return finalizarSessao(sessao!.id)
+      const s = sessao!
+      const series = paraServidor(linhas, s.itens)
+      // F7: sem conexão, finaliza no aparelho com o horário real e manda pela fila (séries antes do finalizar).
+      const semConexao = async () => {
+        const finalizadaEm = new Date().toISOString()
+        await adicionarNaFila({ id: uuid(), tipo: 'salvar_series', sessao_id: s.id, corpo: { series } })
+        await adicionarNaFila({ id: uuid(), tipo: 'finalizar_sessao', sessao_id: s.id, corpo: { finalizada_em: finalizadaEm } })
+        return { ...resumoLocal(s, series, finalizadaEm), local: true }
+      }
+      if (pelaFila(s.id)) return semConexao()
+      try {
+        await salvarSeries(s.id, series)
+        return await finalizarSessao(s.id)
+      } catch (e) {
+        if (ehFalhaDeRede(e)) return semConexao()
+        throw e
+      }
     },
     onSuccess: async (resumo) => {
       await limparRascunho(resumo.sessao.id)
+      await AsyncStorage.removeItem(SESSAO_LOCAL).catch(() => {})
       queryClient.setQueryData(['resumo-sessao', resumo.sessao.id], resumo)
       queryClient.invalidateQueries({ queryKey: ['hoje'] })
       queryClient.invalidateQueries({ queryKey: ['resultados'] })
@@ -268,9 +326,22 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
   }
 
   const descartar = useMutation({
-    mutationFn: () => descartarSessao(sessao!.id),
+    mutationFn: async () => {
+      const id = sessao!.id
+      const local = JSON.parse((await AsyncStorage.getItem(SESSAO_LOCAL)) ?? 'null') as Sessao | null
+      // Nunca chegou ao servidor: basta tirar as ações dela da fila.
+      if (local?.id === id && temPendencias(id)) return removerSessaoDaFila(id)
+      if (pelaFila(id)) return adicionarNaFila({ id: uuid(), tipo: 'descartar_sessao', sessao_id: id, corpo: {} })
+      try {
+        await descartarSessao(id)
+      } catch (e) {
+        if (ehFalhaDeRede(e)) await adicionarNaFila({ id: uuid(), tipo: 'descartar_sessao', sessao_id: id, corpo: {} })
+        else throw e
+      }
+    },
     onSuccess: async () => {
       await limparRascunho(sessao!.id)
+      await AsyncStorage.removeItem(SESSAO_LOCAL).catch(() => {})
       queryClient.invalidateQueries({ queryKey: ['hoje'] })
       setSheet(null)
       navigation.goBack()
@@ -332,6 +403,11 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
             onAdicionar={() => adicionarSerie(item.exercicio_id)}
             onRemover={() => removerUltima(item.exercicio_id)}
             onTrocar={() => {
+              // A lista de substitutos e a troca vêm do servidor: sem conexão (ou com o treino ainda na fila), não dá.
+              if (pelaFila(sessao.id)) {
+                setAviso('Trocar exercício precisa de conexão. Você pode trocar depois, no detalhe do treino.')
+                return
+              }
               setErroTroca(null)
               setTroca({ item, novo: null })
             }}
