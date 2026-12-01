@@ -12,6 +12,7 @@ export type AuthStackParams = {
 export type TabsParams = {
   Hoje: undefined
   Treinos: undefined
+  Progresso: undefined
   Catalogo: undefined
   Perfil: undefined
 }
@@ -34,6 +35,5 @@ export type AppStackParams = {
   IaGerando: { geracaoId: string }
   IaRedefinir: { planoId: string }
   AvaliacaoProgresso: undefined
-  Recuperacao: undefined
   MetasVolume: undefined
 }

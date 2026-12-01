@@ -221,6 +221,7 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
       queryClient.invalidateQueries({ queryKey: ['perfil-resumo'] })
       queryClient.invalidateQueries({ queryKey: ['recuperacao'] })
       queryClient.invalidateQueries({ queryKey: ['metas-volume'] })
+      queryClient.invalidateQueries({ queryKey: ['semana'] })
       setSheet(null)
       navigation.replace('ResumoSessao', { sessaoId: resumo.sessao.id })
     },

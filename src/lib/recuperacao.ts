@@ -16,11 +16,6 @@ export function estadoRecuperacao(nivelFadiga: number): EstadoRecuperacao {
   return { rotulo: 'Cansado', cor: colors.danger }
 }
 
-/** Do mais cansado para o mais recuperado; empate pelo nome. Não altera a lista recebida. */
-export function ordenarPorFadiga<T extends { nivel_fadiga: number; nome: string }>(grupos: T[]): T[] {
-  return [...grupos].sort((a, b) => b.nivel_fadiga - a.nivel_fadiga || a.nome.localeCompare(b.nome, 'pt-BR'))
-}
-
 /** Mostra a previsão só quando ela existe e ainda não passou. */
 export function previsaoFutura(recuperadoEm: string | null, agora = new Date()): Date | null {
   if (!recuperadoEm) return null

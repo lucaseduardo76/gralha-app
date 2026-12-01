@@ -1,6 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import { BookOpen, ClipboardList, House, User, type LucideIcon } from 'lucide-react-native'
+import { BookOpen, ChartColumn, ClipboardList, House, User, type LucideIcon } from 'lucide-react-native'
 import { Loading, Screen } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -14,11 +14,11 @@ import { ExercicioFormScreen } from '../screens/catalogo/ExercicioFormScreen'
 import { HojeScreen } from '../screens/hoje/HojeScreen'
 import { AlterarSenhaScreen, EditarPerfilScreen } from '../screens/perfil/EditarPerfilScreens'
 import { PerfilScreen } from '../screens/perfil/PerfilScreen'
+import { ProgressoScreen } from '../screens/progresso/ProgressoScreen'
 import { IaGerandoScreen, IaQuestionarioScreen, IaRedefinirScreen } from '../screens/ia/IaScreens'
 import { ResultadosScreen, SessaoDetalheScreen } from '../screens/resultados/ResultadosScreen'
 import { ResumoSessaoScreen } from '../screens/sessao/ResumoSessaoScreen'
 import { MetasVolumeScreen } from '../screens/acompanhamento/MetasVolumeScreen'
-import { RecuperacaoScreen } from '../screens/acompanhamento/RecuperacaoScreen'
 import { AvaliacaoProgressoScreen } from '../screens/avaliacao/AvaliacaoProgressoScreen'
 import { SessaoScreen } from '../screens/sessao/SessaoScreen'
 import { TreinoDetalheScreen } from '../screens/treinos/TreinoDetalheScreen'
@@ -49,6 +49,7 @@ function AppTabs() {
     >
       <Tabs.Screen name="Hoje" component={HojeScreen} options={{ tabBarIcon: tabIcon(House) }} />
       <Tabs.Screen name="Treinos" component={TreinosScreen} options={{ tabBarIcon: tabIcon(ClipboardList) }} />
+      <Tabs.Screen name="Progresso" component={ProgressoScreen} options={{ tabBarIcon: tabIcon(ChartColumn) }} />
       <Tabs.Screen name="Catalogo" component={CatalogoScreen} options={{ title: 'Exercícios', tabBarIcon: tabIcon(BookOpen) }} />
       <Tabs.Screen name="Perfil" component={PerfilScreen} options={{ tabBarIcon: tabIcon(User) }} />
     </Tabs.Navigator>
@@ -105,7 +106,6 @@ export function RootNavigator() {
       <AppStack.Screen name="IaGerando" component={IaGerandoScreen} options={{ title: 'IA', headerBackVisible: false, gestureEnabled: false }} />
       <AppStack.Screen name="IaRedefinir" component={IaRedefinirScreen} options={{ title: 'Ajustar com a IA' }} />
       <AppStack.Screen name="AvaliacaoProgresso" component={AvaliacaoProgressoScreen} options={{ title: 'Avaliação de progresso' }} />
-      <AppStack.Screen name="Recuperacao" component={RecuperacaoScreen} options={{ title: 'Recuperação muscular' }} />
       <AppStack.Screen name="MetasVolume" component={MetasVolumeScreen} options={{ title: 'Metas de volume semanal' }} />
     </AppStack.Navigator>
   )

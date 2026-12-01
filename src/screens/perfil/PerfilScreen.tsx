@@ -1,6 +1,6 @@
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useQuery } from '@tanstack/react-query'
-import { BatteryCharging, ChevronRight, Eye, KeyRound, LogOut, Pencil, Sparkles, Target, Trash2, TrendingUp, Trophy, User, type LucideIcon } from 'lucide-react-native'
+import { ChevronRight, Eye, KeyRound, LogOut, Pencil, Sparkles, Target, Trash2, TrendingUp, Trophy, User, type LucideIcon } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { excluirConta, getResumo } from '../../api/usuarios'
@@ -95,7 +95,6 @@ export function PerfilScreen() {
         <View className="gap-1">
           <MenuItem icon={User} label="Editar perfil" onPress={() => navigation.navigate('EditarPerfil')} />
           <MenuItem icon={TrendingUp} label="Avaliação de progresso (IA)" onPress={() => navigation.navigate('AvaliacaoProgresso')} />
-          <MenuItem icon={BatteryCharging} label="Recuperação muscular" onPress={() => navigation.navigate('Recuperacao')} />
           <MenuItem icon={Target} label="Metas de volume semanal" onPress={() => navigation.navigate('MetasVolume')} />
           <MenuItem icon={Sparkles} label="Minhas respostas para a IA" onPress={() => navigation.navigate('IaQuestionario', { modo: 'editar' })} />
           <MenuItem icon={KeyRound} label="Alterar senha" onPress={() => navigation.navigate('AlterarSenha')} />

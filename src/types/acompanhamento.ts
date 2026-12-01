@@ -40,3 +40,25 @@ export interface Progresso {
   ate: string
   volume_semanal: VolumeSemanal[]
 }
+
+/** Um dia da semana em GET /usuarios/me/semana (dias sem treino vêm zerados). */
+export interface DiaDaSemana {
+  data: string
+  sessoes: number
+  duracao_min: number
+  volume_kg: number
+  repeticoes: number
+  series: number
+}
+
+/** GET /usuarios/me/semana?inicio=AAAA-MM-DD (segunda-feira; sem ele, a semana atual). */
+export interface ResumoSemana {
+  inicio: string
+  fim: string
+  total_sessoes: number
+  sequencia_semanas: number
+  /** Sempre 7 itens, de segunda a domingo. */
+  dias: DiaDaSemana[]
+  /** Só os grupos com série concluída na semana. */
+  series_por_grupo: { muscle_group_id: number; nome: string; series: number }[]
+}
