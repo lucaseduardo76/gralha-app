@@ -20,6 +20,7 @@ import { AuthProvider } from './src/context/AuthContext'
 import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 import { loadApiUrl } from './src/lib/env'
 import { CHAVE_CACHE, devePersistir, IDADE_MAXIMA_CACHE_MS } from './src/lib/offline'
+import { aoSincronizar, ligarFila } from './src/lib/fila'
 import { ligarEstadoDaRede } from './src/lib/rede'
 import { colors } from './src/lib/theme'
 import { RootNavigator } from './src/navigation/RootNavigator'
@@ -41,6 +42,12 @@ const persistOptions = {
 }
 
 ligarEstadoDaRede()
+// F7: a fila de envio sincroniza ao abrir o app e quando a conexão volta; o que ela envia muda estas telas.
+aoSincronizar(() => {
+  for (const queryKey of [['hoje'], ['treinos'], ['treino'], ['semana'], ['recuperacao'], ['metas-volume'], ['perfil-resumo'], ['resultados'], ['lesoes-fases']])
+    void queryClient.invalidateQueries({ queryKey })
+})
+ligarFila()
 
 function AppContent() {
   const { theme, palette } = useTheme()
