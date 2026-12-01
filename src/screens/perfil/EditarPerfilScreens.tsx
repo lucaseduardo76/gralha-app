@@ -118,7 +118,7 @@ export function AlterarSenhaScreen({ navigation }: NativeStackScreenProps<AppSta
     mutationFn: () => {
       if (nova.length < 6) throw { message: 'A nova senha deve ter pelo menos 6 caracteres.' }
       if (nova !== confirmacao) throw { message: 'As senhas não conferem.' }
-      // Conta criada só com Google não tem senha: senha_atual vazia vira null e o backend aceita.
+      // Conta antiga sem senha (login com Google removido): senha_atual vazia vira null e o backend aceita.
       return alterarSenha(atual || null, nova)
     },
     onSuccess: () => setOk(true),

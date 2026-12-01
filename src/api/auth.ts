@@ -24,9 +24,6 @@ export const login = (email: string, senha: string) =>
 export const register = (nome: string, email: string, senha: string) =>
   publico(() => publicApi.post<AuthResponse>('/authentication/register', { nome, email, senha }))
 
-export const loginGoogle = (idToken: string) =>
-  publico(() => publicApi.post<AuthResponse>('/authentication/google', { id_token: idToken }))
-
 export const solicitarRecuperacao = (email: string) =>
   publico(() => publicApi.post<void>('/authentication/recuperar-senha', { email }))
 
