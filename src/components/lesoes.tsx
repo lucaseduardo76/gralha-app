@@ -51,6 +51,8 @@ export function CheckinRegioes({ sessaoId }: { sessaoId: string }) {
   if (resultado) {
     const mudancas = resultado.map((r) => mensagemMudancaFase(r.regiao_corpo, r.fase_anterior, r.fase_atual)).filter((m): m is string => !!m)
     const alertas = resultado.filter((r) => r.recomendar_profissional)
+    // Ir para "pausada" não tem mensagem própria (o alerta acima cobre), mas também não é "nada mudou".
+    const nadaMudou = !resultado.some((r) => r.mudou)
     return (
       <View className="gap-3">
         {alertas.map((r) => (
@@ -59,18 +61,17 @@ export function CheckinRegioes({ sessaoId }: { sessaoId: string }) {
             <Text className="flex-1 font-semibold text-sm text-ink dark:text-ink-dark">{alertaProfissional(r.regiao_corpo)}</Text>
           </View>
         ))}
-        <View className="gap-2 rounded-3xl bg-surface p-5 dark:bg-surface-dark">
-          <Text className="font-bold text-lg text-ink dark:text-ink-dark">Regiões sensíveis registradas</Text>
-          {mudancas.length ? (
-            mudancas.map((m) => (
+        {(mudancas.length > 0 || nadaMudou) && (
+          <View className="gap-2 rounded-3xl bg-surface p-5 dark:bg-surface-dark">
+            <Text className="font-bold text-lg text-ink dark:text-ink-dark">Regiões sensíveis registradas</Text>
+            {mudancas.map((m) => (
               <Text key={m} className="font-medium text-sm text-ink dark:text-ink-dark">
                 {m}
               </Text>
-            ))
-          ) : (
-            <Text className="font-medium text-sm text-muted dark:text-muted-dark">Obrigado. As fases continuam as mesmas.</Text>
-          )}
-        </View>
+            ))}
+            {nadaMudou && <Text className="font-medium text-sm text-muted dark:text-muted-dark">Obrigado. As fases continuam as mesmas.</Text>}
+          </View>
+        )}
       </View>
     )
   }
@@ -136,9 +137,9 @@ function CartaoRegiao({ fase, planoId, planoCriadoEm }: { fase: FaseRegiao; plan
         <Text className="font-bold text-lg text-ink dark:text-ink-dark">{nome}</Text>
         <Chip label={FASE_LABEL[fase.fase]} active />
       </View>
-      <Text className="font-medium text-sm text-muted dark:text-muted-dark">
-        {EXPLICACAO_FASE[fase.fase]} Desde {dataCurta(fase.fase_desde)}.
-      </Text>
+      <Text className="font-medium text-sm text-muted dark:text-muted-dark">{EXPLICACAO_FASE[fase.fase]}</Text>
+      {/* dataCurta já termina em ponto ("01 de dez."). */}
+      <Text className="font-semibold text-xs text-muted dark:text-muted-dark">Nesta fase desde {dataCurta(fase.fase_desde)}</Text>
       {!!fase.ultimos_checkins.length && (
         <View className="flex-row items-center gap-2">
           <Text className="font-semibold text-xs text-muted dark:text-muted-dark">Últimas dores:</Text>

@@ -44,7 +44,11 @@ export function IaQuestionarioScreen({ navigation, route }: NativeStackScreenPro
 
   const gerar = useMutation({
     mutationFn: () => gerarTreinosIa(respostas),
-    onSuccess: (g) => navigation.replace('IaGerando', { geracaoId: g.geracao_id }),
+    onSuccess: (g) => {
+      // As respostas podem ter mudado as lesões ativas (e as fases delas).
+      queryClient.invalidateQueries({ queryKey: ['lesoes-fases'] })
+      navigation.replace('IaGerando', { geracaoId: g.geracao_id })
+    },
     onError: (e) => {
       const err = toApiError(e)
       const emAndamento = err.status === 409 ? (err.data?.geracao_id as string | undefined) : undefined
@@ -57,6 +61,7 @@ export function IaQuestionarioScreen({ navigation, route }: NativeStackScreenPro
     mutationFn: () => salvarRespostasIa(respostas),
     onSuccess: (q) => {
       queryClient.setQueryData(['ia-questionario'], q)
+      queryClient.invalidateQueries({ queryKey: ['lesoes-fases'] })
       navigation.goBack()
     },
     onError: (e) => setErro(toApiError(e).message),
