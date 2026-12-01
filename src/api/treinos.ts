@@ -1,5 +1,5 @@
 import { api } from '../lib/api'
-import type { OrigemPlano } from '../types/domain'
+import type { OrigemPlano, Prescricao } from '../types/domain'
 import type { Treino, TreinoRequest, TreinoResumo } from '../types/treinos'
 
 export const listarTreinos = async (origem?: OrigemPlano) =>
@@ -14,6 +14,10 @@ export const atualizarTreino = async (id: string, body: TreinoRequest) => (await
 export async function excluirTreino(id: string): Promise<void> {
   await api.delete(`/treinos/${id}`)
 }
+
+/** Troca o exercício de um item do treino (`TreinoItem.id`) por um substituto; vale para manual e IA. */
+export const substituirPrescricao = async (prescricaoId: string, exercicioId: string) =>
+  (await api.patch<Prescricao>(`/prescricoes/${prescricaoId}/substituir`, { exercicio_id: exercicioId })).data
 
 /** Duplica um manual ou copia um da IA para "Meus treinos". */
 export const copiarTreino = async (id: string) => (await api.post<Treino>(`/treinos/${id}/copiar`)).data

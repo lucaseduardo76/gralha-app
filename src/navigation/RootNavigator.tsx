@@ -17,6 +17,8 @@ import { PerfilScreen } from '../screens/perfil/PerfilScreen'
 import { IaGerandoScreen, IaQuestionarioScreen, IaRedefinirScreen } from '../screens/ia/IaScreens'
 import { ResultadosScreen, SessaoDetalheScreen } from '../screens/resultados/ResultadosScreen'
 import { ResumoSessaoScreen } from '../screens/sessao/ResumoSessaoScreen'
+import { MetasVolumeScreen } from '../screens/acompanhamento/MetasVolumeScreen'
+import { RecuperacaoScreen } from '../screens/acompanhamento/RecuperacaoScreen'
 import { AvaliacaoProgressoScreen } from '../screens/avaliacao/AvaliacaoProgressoScreen'
 import { SessaoScreen } from '../screens/sessao/SessaoScreen'
 import { TreinoDetalheScreen } from '../screens/treinos/TreinoDetalheScreen'
@@ -103,6 +105,8 @@ export function RootNavigator() {
       <AppStack.Screen name="IaGerando" component={IaGerandoScreen} options={{ title: 'IA', headerBackVisible: false, gestureEnabled: false }} />
       <AppStack.Screen name="IaRedefinir" component={IaRedefinirScreen} options={{ title: 'Ajustar com a IA' }} />
       <AppStack.Screen name="AvaliacaoProgresso" component={AvaliacaoProgressoScreen} options={{ title: 'Avaliação de progresso' }} />
+      <AppStack.Screen name="Recuperacao" component={RecuperacaoScreen} options={{ title: 'Recuperação muscular' }} />
+      <AppStack.Screen name="MetasVolume" component={MetasVolumeScreen} options={{ title: 'Metas de volume semanal' }} />
     </AppStack.Navigator>
   )
 }

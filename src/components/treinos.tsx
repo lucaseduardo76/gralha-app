@@ -1,12 +1,15 @@
-import { CalendarDays, ChevronRight, Sparkles } from 'lucide-react-native'
+import { useQuery } from '@tanstack/react-query'
+import { CalendarDays, ChevronRight, SearchX, Sparkles } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { FlatList, Pressable, Text, View } from 'react-native'
+import { getSubstitutos } from '../api/catalogo'
+import { toApiError } from '../lib/api'
 import { diasSemanaTexto, resumoAlvos } from '../lib/format'
 import { colors } from '../lib/theme'
-import type { OrigemPlano } from '../types/domain'
+import type { Exercicio, OrigemPlano } from '../types/domain'
 import type { TreinoItem, TreinoResumo } from '../types/treinos'
 import { ExercicioMidia, miniaturaExercicio } from './ExercicioMidia'
-import { Button } from './ui'
+import { Button, EmptyState, ErrorState, Loading } from './ui'
 import { BottomSheet } from './ui/BottomSheet'
 
 /** Selo "Manual" / "IA" dos cartões e do detalhe. */
@@ -80,6 +83,8 @@ export function ConfirmSheet({
   onClose,
   loading,
   danger,
+  cancelLabel = 'Cancelar',
+  onCancel,
 }: {
   visible: boolean
   title: string
@@ -89,18 +94,86 @@ export function ConfirmSheet({
   onClose: () => void
   loading?: boolean
   danger?: boolean
+  /** Botão da esquerda; por padrão "Cancelar", que só fecha. */
+  cancelLabel?: string
+  onCancel?: () => void
 }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title={title} titleClassName={danger ? 'text-danger' : 'text-ink dark:text-ink-dark'}>
       <Text className="text-center font-semibold text-base text-ink dark:text-ink-dark">{message}</Text>
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Button title="Cancelar" variant="secondary" onPress={onClose} />
+          <Button title={cancelLabel} variant="secondary" onPress={onCancel ?? onClose} disabled={loading} />
         </View>
         <View className="flex-1">
           <Button title={confirmLabel} variant={danger ? 'danger' : 'primary'} onPress={onConfirm} loading={loading} />
         </View>
       </View>
+    </BottomSheet>
+  )
+}
+
+/**
+ * Folha para trocar um exercício por um substituto compatível (RF09, RF14). Só lista e devolve a escolha: quem abre
+ * decide o que fazer com ela (trocar no treino ou na sessão). `exercicioId` nulo fecha a folha.
+ */
+export function TrocarExercicioSheet({
+  exercicioId,
+  onEscolher,
+  onFechar,
+  salvando,
+  erro,
+}: {
+  exercicioId: string | null
+  onEscolher: (exercicio: Exercicio) => void
+  onFechar: () => void
+  salvando?: boolean
+  erro?: string | null
+}) {
+  const substitutos = useQuery({
+    queryKey: ['substitutos', exercicioId],
+    queryFn: () => getSubstitutos(exercicioId!),
+    enabled: !!exercicioId,
+  })
+
+  return (
+    <BottomSheet visible={!!exercicioId} onClose={onFechar} title="Trocar exercício">
+      {substitutos.isLoading || salvando ? (
+        <View className="h-40">
+          <Loading />
+        </View>
+      ) : substitutos.isError ? (
+        <ErrorState message={toApiError(substitutos.error).message} onRetry={() => substitutos.refetch()} />
+      ) : !substitutos.data?.length ? (
+        <EmptyState icon={SearchX} title="Nenhum substituto" message="Nenhum substituto compatível com os seus equipamentos e lesões." />
+      ) : (
+        <FlatList
+          data={substitutos.data}
+          keyExtractor={(e) => e.id}
+          style={{ maxHeight: 420 }}
+          contentContainerStyle={{ gap: 10 }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          renderItem={({ item: e }) => (
+            <Pressable
+              onPress={() => onEscolher(e)}
+              className="flex-row items-center gap-3 rounded-2xl bg-surface p-2 active:opacity-80 dark:bg-background-dark"
+            >
+              <ExercicioMidia uri={miniaturaExercicio(e)} tamanho={56} raio={12} iconeSize={22} />
+              <View className="flex-1">
+                <Text className="font-bold text-base text-ink dark:text-ink-dark" numberOfLines={2}>
+                  {e.nome}
+                </Text>
+                <Text className="font-medium text-xs text-muted dark:text-muted-dark" numberOfLines={1}>
+                  {e.grupos_musculares.map((g) => g.nome).join(' · ')}
+                </Text>
+              </View>
+            </Pressable>
+          )}
+        />
+      )}
+      {erro && <Text className="text-center font-semibold text-sm text-danger">{erro}</Text>}
     </BottomSheet>
   )
 }

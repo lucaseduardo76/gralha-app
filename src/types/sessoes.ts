@@ -52,6 +52,13 @@ export interface Sessao {
 
 export type SerieRequest = Omit<Serie, 'prescricao_id'> & { prescricao_id?: string | null }
 
+/** POST /sessoes/{id}/substituicoes */
+export interface SubstituicaoSessaoRequest {
+  exercicio_original_id: string
+  exercicio_id: string
+  aplicar_no_treino: boolean
+}
+
 export interface ResumoSessao {
   sessao: Sessao
   volume_total_kg: number

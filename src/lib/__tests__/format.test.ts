@@ -3,9 +3,12 @@ import type { Prescricao } from '../../types/domain'
 import {
   brParaIso,
   dataCurta,
+  dataIsoLocal,
+  diaEHora,
   diaSemanaHoje,
   diasSemanaTexto,
   duracao,
+  inicioDaSemana,
   iniciais,
   isoParaBr,
   kg,
@@ -160,6 +163,24 @@ describe('dias da semana', () => {
   it('usa a numeração ISO, com domingo = 7', () => {
     expect(diaSemanaHoje(em(2026, 11, 30))).toBe(1) // segunda
     expect(diaSemanaHoje(em(2026, 11, 29))).toBe(7) // domingo
+  })
+})
+
+describe('semana e horário', () => {
+  it('formata a data local sem passar por UTC', () => {
+    expect(dataIsoLocal(em(2026, 3, 5, 23))).toBe('2026-03-05')
+  })
+
+  it('volta para a segunda-feira da semana', () => {
+    expect(inicioDaSemana(em(2026, 11, 30))).toBe('2026-11-30') // segunda
+    expect(inicioDaSemana(em(2026, 12, 3))).toBe('2026-11-30') // quinta
+    expect(inicioDaSemana(em(2026, 12, 6, 23))).toBe('2026-11-30') // domingo
+    expect(inicioDaSemana(em(2027, 1, 1))).toBe('2026-12-28') // virada de ano
+  })
+
+  it('mostra o dia da semana em minúsculas e a hora com dois dígitos', () => {
+    expect(diaEHora(new Date(2026, 11, 1, 9, 5))).toBe('terça às 09:05')
+    expect(diaEHora(new Date(2026, 11, 6, 18, 30))).toBe('domingo às 18:30')
   })
 })
 

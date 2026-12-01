@@ -34,4 +34,6 @@ export type AppStackParams = {
   IaGerando: { geracaoId: string }
   IaRedefinir: { planoId: string }
   AvaliacaoProgresso: undefined
+  Recuperacao: undefined
+  MetasVolume: undefined
 }

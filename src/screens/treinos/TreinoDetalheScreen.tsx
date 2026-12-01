@@ -1,12 +1,12 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
-import { ChartLine, Copy, Pencil, Play, Trash2, Wand2 } from 'lucide-react-native'
+import { ChartLine, Copy, Pencil, Play, Repeat, Trash2, Wand2 } from 'lucide-react-native'
 import { useState } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { getPlanoIa } from '../../api/ia'
-import { copiarTreino, excluirTreino, getTreino } from '../../api/treinos'
-import { BadgeOrigem, ConfirmSheet, ItemTreinoLinha } from '../../components/treinos'
+import { copiarTreino, excluirTreino, getTreino, substituirPrescricao } from '../../api/treinos'
+import { BadgeOrigem, ConfirmSheet, ItemTreinoLinha, TrocarExercicioSheet } from '../../components/treinos'
 import { Button, ErrorState, Loading, SectionHeader } from '../../components/ui'
 import { toApiError } from '../../lib/api'
 import { diasSemanaTexto, MODALIDADE_LABEL } from '../../lib/format'
@@ -22,6 +22,8 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
   const queryClient = useQueryClient()
   const [confirmarExclusao, setConfirmarExclusao] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [troca, setTroca] = useState<{ itemId: string; exercicioId: string } | null>(null)
+  const [erroTroca, setErroTroca] = useState<string | null>(null)
 
   const treino = useQuery({ queryKey: ['treino', id], queryFn: () => getTreino(id) })
   const ia = treino.data && !treino.data.editavel
@@ -50,6 +52,24 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
       setErro(toApiError(e).message)
     },
   })
+
+  const trocar = useMutation({
+    mutationFn: (exercicioId: string) => substituirPrescricao(troca!.itemId, exercicioId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['treino', id] }),
+        invalidar(),
+        queryClient.invalidateQueries({ queryKey: ['hoje'] }),
+      ])
+      setTroca(null)
+    },
+    onError: (e) => setErroTroca(toApiError(e).message),
+  })
+
+  const abrirTroca = (itemId: string, exercicioId: string) => {
+    setErroTroca(null)
+    setTroca({ itemId, exercicioId })
+  }
 
   if (treino.isLoading) return <Loading />
   if (treino.isError || !treino.data) return <ErrorState message={toApiError(treino.error).message} onRetry={() => treino.refetch()} />
@@ -115,6 +135,16 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
               item={item}
               posicao={i + 1}
               onPress={() => navigation.navigate('ExercicioDetalhe', { id: item.exercicio.id, nome: item.exercicio.nome })}
+              direita={
+                <Pressable
+                  onPress={() => abrirTroca(item.id, item.exercicio.id)}
+                  accessibilityLabel={`Trocar ${item.exercicio.nome}`}
+                  hitSlop={8}
+                  className="h-10 w-10 items-center justify-center rounded-full bg-primary/15 active:opacity-70"
+                >
+                  <Repeat size={20} color={colors.primary} />
+                </Pressable>
+              }
             />
           ))
         ) : (
@@ -124,6 +154,13 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
         {t.editavel && <Button title="Excluir treino" icon={Trash2} variant="outline" small onPress={() => setConfirmarExclusao(true)} />}
       </ScrollView>
 
+      <TrocarExercicioSheet
+        exercicioId={troca?.exercicioId ?? null}
+        salvando={trocar.isPending}
+        erro={erroTroca}
+        onEscolher={(e) => trocar.mutate(e.id)}
+        onFechar={() => setTroca(null)}
+      />
       <ConfirmSheet
         visible={confirmarExclusao}
         danger

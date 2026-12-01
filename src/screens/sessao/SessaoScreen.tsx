@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, Dumbbell, Flag, Plus, Timer, Trash2, X } from 'lucide-react-native'
+import { Check, Dumbbell, Flag, Plus, Repeat, Timer, Trash2, X } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { ExercicioMidia, gifDaMiniatura } from '../../components/ExercicioMidia'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { descartarSessao, finalizarSessao, getSessao, getSessaoEmAndamento, iniciarSessao, salvarSeries } from '../../api/sessoes'
-import { ConfirmSheet } from '../../components/treinos'
+import { descartarSessao, finalizarSessao, getSessao, getSessaoEmAndamento, iniciarSessao, salvarSeries, substituirNaSessao } from '../../api/sessoes'
+import { ConfirmSheet, TrocarExercicioSheet } from '../../components/treinos'
 import { Button, EmptyState, ErrorState, Loading } from '../../components/ui'
 import { useTheme } from '../../context/ThemeContext'
 import { toApiError } from '../../lib/api'
@@ -15,6 +15,7 @@ import { kg, parseNumero, resumoAlvos } from '../../lib/format'
 import { colors } from '../../lib/theme'
 import { uuid } from '../../lib/uuid'
 import type { AppStackParams } from '../../navigation/types'
+import type { Exercicio } from '../../types/domain'
 import type { ItemSnapshot, Serie, SerieRequest, Sessao, UltimoResultado } from '../../types/sessoes'
 
 interface Linha {
@@ -121,6 +122,9 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
   const [salvando, setSalvando] = useState<'ok' | 'pendente' | 'erro'>('ok')
   const [sheet, setSheet] = useState<'finalizar' | 'descartar' | null>(null)
   const [descanso, setDescanso] = useState<{ fim: number; total: number } | null>(null)
+  // Troca de exercício: o item da sessão e, depois da folha de substitutos, o escolhido (aguardando "Só hoje" × "Hoje e nas próximas").
+  const [troca, setTroca] = useState<{ item: ItemSnapshot; novo: Exercicio | null } | null>(null)
+  const [erroTroca, setErroTroca] = useState<string | null>(null)
   const sujo = useRef(false)
   const fecharDescanso = useCallback(() => setDescanso(null), [])
 
@@ -215,6 +219,8 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
       queryClient.invalidateQueries({ queryKey: ['hoje'] })
       queryClient.invalidateQueries({ queryKey: ['resultados'] })
       queryClient.invalidateQueries({ queryKey: ['perfil-resumo'] })
+      queryClient.invalidateQueries({ queryKey: ['recuperacao'] })
+      queryClient.invalidateQueries({ queryKey: ['metas-volume'] })
       setSheet(null)
       navigation.replace('ResumoSessao', { sessaoId: resumo.sessao.id })
     },
@@ -223,6 +229,42 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
       setErro(toApiError(e).message)
     },
   })
+
+  const trocar = useMutation({
+    mutationFn: (aplicarNoTreino: boolean) =>
+      substituirNaSessao(sessao!.id, { exercicio_original_id: troca!.item.exercicio_id, exercicio_id: troca!.novo!.id, aplicar_no_treino: aplicarNoTreino }),
+    onSuccess: (s, aplicarNoTreino) => {
+      const original = troca!.item.exercicio_id
+      // Mantém o que foi digitado nos outros exercícios (pode não ter ido ao servidor ainda); o trocado perde as séries.
+      const base = linhasIniciais(s)
+      const novas: Linhas = { ...base }
+      for (const [exercicioId, l] of Object.entries(linhas)) if (exercicioId !== original && exercicioId in base) novas[exercicioId] = l
+      sujo.current = true
+      setLinhas(novas)
+      setSessao(s)
+      setTroca(null)
+      queryClient.invalidateQueries({ queryKey: ['hoje'] })
+      if (aplicarNoTreino) {
+        queryClient.invalidateQueries({ queryKey: ['treino'] })
+        queryClient.invalidateQueries({ queryKey: ['treinos'] })
+      }
+    },
+    onError: (e) => {
+      setErroTroca(toApiError(e).message)
+      setTroca((t) => (t ? { ...t, novo: null } : t))
+    },
+  })
+
+  const escolherSubstituto = (novo: Exercicio) => {
+    if (!troca) return
+    // Item sem prescrição (o treino mudou depois do início): não há o que trocar no treino, só na sessão.
+    if (!troca.item.prescricao_id) {
+      setTroca({ ...troca, novo })
+      trocar.mutate(false)
+      return
+    }
+    setTroca({ ...troca, novo })
+  }
 
   const descartar = useMutation({
     mutationFn: () => descartarSessao(sessao!.id),
@@ -288,6 +330,10 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
             onConcluir={(i) => alternarConcluida(item, i)}
             onAdicionar={() => adicionarSerie(item.exercicio_id)}
             onRemover={() => removerUltima(item.exercicio_id)}
+            onTrocar={() => {
+              setErroTroca(null)
+              setTroca({ item, novo: null })
+            }}
           />
         ))}
         <Button title="Descartar treino" icon={Trash2} variant="outline" small onPress={() => setSheet('descartar')} />
@@ -298,6 +344,23 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
         <Button title="Finalizar treino" icon={Flag} onPress={() => setSheet('finalizar')} disabled={!concluidas} />
       </View>
 
+      <TrocarExercicioSheet
+        exercicioId={troca && !troca.novo ? troca.item.exercicio_id : null}
+        erro={erroTroca}
+        onEscolher={escolherSubstituto}
+        onFechar={() => setTroca(null)}
+      />
+      <ConfirmSheet
+        visible={!!troca?.novo && !!troca.item.prescricao_id}
+        title="Trocar também no treino?"
+        message={troca?.novo ? `${troca.item.nome} → ${troca.novo.nome}. As séries já feitas de ${troca.item.nome} nesta sessão serão apagadas.` : ''}
+        cancelLabel="Só hoje"
+        onCancel={() => trocar.mutate(false)}
+        confirmLabel="Hoje e nas próximas vezes"
+        onConfirm={() => trocar.mutate(true)}
+        loading={trocar.isPending}
+        onClose={() => setTroca(null)}
+      />
       <ConfirmSheet
         visible={sheet === 'finalizar'}
         title="Finalizar treino"
@@ -330,6 +393,7 @@ function CartaoExercicio({
   onConcluir,
   onAdicionar,
   onRemover,
+  onTrocar,
 }: {
   item: ItemSnapshot
   posicao: number
@@ -339,6 +403,7 @@ function CartaoExercicio({
   onConcluir: (indice: number) => void
   onAdicionar: () => void
   onRemover: () => void
+  onTrocar: () => void
 }) {
   const { palette } = useTheme()
   const campos = CAMPOS[item.metrica]
@@ -355,10 +420,19 @@ function CartaoExercicio({
           <Text className="font-medium text-xs text-muted dark:text-muted-dark">Meta: {resumoAlvos(item)}</Text>
           {ref && <Text className="font-semibold text-xs text-primary">{ref}</Text>}
         </View>
-        {feitas === linhas.length && linhas.length > 0 && (
+        {feitas === linhas.length && linhas.length > 0 ? (
           <View className="h-7 w-7 items-center justify-center rounded-full bg-success">
             <Check size={16} color="#fff" strokeWidth={3} />
           </View>
+        ) : (
+          <Pressable
+            onPress={onTrocar}
+            accessibilityLabel={`Trocar ${item.nome}`}
+            hitSlop={8}
+            className="h-10 w-10 items-center justify-center rounded-full bg-primary/15 active:opacity-70"
+          >
+            <Repeat size={20} color={colors.primary} />
+          </Pressable>
         )}
       </View>
 
