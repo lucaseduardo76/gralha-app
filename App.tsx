@@ -30,6 +30,9 @@ const queryClient = new QueryClient({
     // Erros 4xx não melhoram tentando de novo; falha de rede tenta 1x. gcTime acompanha a idade do cache salvo: uma
     // query recolhida da memória também sairia do cache persistido (F7).
     queries: { retry: (falhas, erro) => falhas < 1 && !(erro as { status?: number }).status, staleTime: 30_000, gcTime: IDADE_MAXIMA_CACHE_MS },
+    // Sem conexão as mutations rodam mesmo assim: as da sessão decidem sozinhas ir pela fila (F7), e as outras mostram
+    // o erro de conexão na hora em vez de ficarem pausadas, com o botão girando, até a rede voltar.
+    mutations: { networkMode: 'always' },
   },
 })
 
@@ -38,7 +41,12 @@ const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: CHAV
 const persistOptions = {
   persister,
   maxAge: IDADE_MAXIMA_CACHE_MS,
-  dehydrateOptions: { shouldDehydrateQuery: (q: { state: { status: string }; queryKey: readonly unknown[] }) => q.state.status === 'success' && devePersistir(q.queryKey) },
+  dehydrateOptions: {
+    shouldDehydrateQuery: (q: { state: { status: string }; queryKey: readonly unknown[] }) => q.state.status === 'success' && devePersistir(q.queryKey),
+    // Ações nunca vão para o cache: as de sessão já têm a fila (outbox), e uma ação salva sem a função dela faz a
+    // restauração falhar e o TanStack descartar o cache inteiro.
+    shouldDehydrateMutation: () => false,
+  },
 }
 
 ligarEstadoDaRede()
