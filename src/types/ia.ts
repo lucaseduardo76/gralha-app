@@ -47,4 +47,10 @@ export interface PlanoIa {
   limite_redefinicoes: number
   /** Preenchido quando o plano veio de uma redefinição: descartá-lo gasta a redefinição do plano base. */
   plano_anterior_id: string | null
+  /** RD09: fator aplicado às séries (ex.: 0.85); null em planos gerados antes da regra. */
+  fator_volume: number | null
+  /** Soma dos pontos de recuperação (0 a 9); null em planos antigos. */
+  pontos_recuperacao: number | null
+  /** Motivos que pontuaram, em ordem fixa (ex.: "Sono ruim"); vazia quando não há. */
+  motivos_recuperacao: string[]
 }

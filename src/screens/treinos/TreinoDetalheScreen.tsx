@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { getPlanoIa } from '../../api/ia'
 import { copiarTreino, excluirTreino, getTreino, substituirPrescricao } from '../../api/treinos'
-import { BadgeOrigem, BotaoTrocar, ConfirmSheet, ItemTreinoLinha, TrocarExercicioSheet } from '../../components/treinos'
+import { BadgeOrigem, BotaoTrocar, ConfirmSheet, ItemTreinoLinha, MotivoVolume, TrocarExercicioSheet } from '../../components/treinos'
 import { Button, ErrorState, Loading, SectionHeader } from '../../components/ui'
 import { toApiError } from '../../lib/api'
 import { diasSemanaTexto, MODALIDADE_LABEL } from '../../lib/format'
@@ -124,6 +124,8 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
             />
           </View>
         )}
+
+        {plano.data && <MotivoVolume fator={plano.data.fator_volume} motivos={plano.data.motivos_recuperacao} />}
 
         {erro && <Text className="text-center font-semibold text-sm text-danger">{erro}</Text>}
 

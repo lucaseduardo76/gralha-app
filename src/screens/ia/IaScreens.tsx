@@ -8,7 +8,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { aceitarPlanoIa, descartarPlanoIa, gerarTreinosIa, getGeracao, getPlanoIa, getQuestionario, getTreinosDoPlanoIa, redefinirPlanoIa, salvarRespostasIa } from '../../api/ia'
 import { substituirPrescricao } from '../../api/treinos'
-import { BotaoTrocar, ConfirmSheet, ItemTreinoLinha, TrocarExercicioSheet } from '../../components/treinos'
+import { BotaoTrocar, ConfirmSheet, ItemTreinoLinha, MotivoVolume, TrocarExercicioSheet } from '../../components/treinos'
 import { Button, EmptyState, ErrorState, Loading, OptionCard, SectionHeader } from '../../components/ui'
 import { useTheme } from '../../context/ThemeContext'
 import { toApiError } from '../../lib/api'
@@ -382,6 +382,8 @@ export function IaRevisaoScreen({ route, navigation }: NativeStackScreenProps<Ap
           <Text className="font-bold text-3xl text-ink dark:text-ink-dark">Revise seu plano</Text>
           <Text className="font-medium text-base text-muted dark:text-muted-dark">Confira os treinos antes de salvar. Você pode trocar exercícios agora ou depois.</Text>
         </View>
+
+        <MotivoVolume fator={plano.data.fator_volume} motivos={plano.data.motivos_recuperacao} />
 
         {treinos.data.map((t) => (
           <View key={t.id} className="gap-3">

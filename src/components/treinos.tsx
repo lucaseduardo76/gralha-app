@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronRight, Repeat, SearchX, Sparkles } from 'lucide-react-native'
+import { CalendarDays, ChevronRight, Moon, Repeat, SearchX, Sparkles } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { getSubstitutosNaSessao } from '../api/sessoes'
 import { getSubstitutosDaPrescricao } from '../api/treinos'
 import { toApiError } from '../lib/api'
 import { diasSemanaTexto, resumoAlvos } from '../lib/format'
+import { listaDeMotivos, reducaoVolume } from '../lib/volume'
 import { colors } from '../lib/theme'
 import type { Exercicio, OrigemPlano } from '../types/domain'
 import type { TreinoItem, TreinoResumo } from '../types/treinos'
@@ -111,6 +112,26 @@ export function ConfirmSheet({
         </View>
       </View>
     </BottomSheet>
+  )
+}
+
+/**
+ * RD09: avisa que a IA reduziu as séries pelos fatores de recuperação do questionário. Não aparece quando o plano
+ * não tem fator (gerado antes da regra) ou quando o fator não reduz nada.
+ */
+export function MotivoVolume({ fator, motivos }: { fator: number | null; motivos: string[] }) {
+  const reducao = reducaoVolume(fator)
+  if (reducao == null) return null
+  return (
+    <View className="flex-row gap-3 rounded-3xl bg-primary/10 p-4">
+      <Moon size={22} color={colors.primary} />
+      <View className="flex-1 gap-1">
+        <Text className="font-bold text-base text-ink dark:text-ink-dark">Volume reduzido em {reducao}%</Text>
+        <Text className="font-medium text-sm text-muted dark:text-muted-dark">
+          {motivos.length ? `Para respeitar a sua recuperação: ${listaDeMotivos(motivos)}. ` : ''}Isso muda quando você atualizar suas respostas.
+        </Text>
+      </View>
+    </View>
   )
 }
 
