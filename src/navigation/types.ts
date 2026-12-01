@@ -34,6 +34,8 @@ export type AppStackParams = {
   IaQuestionario: { modo?: 'editar' } | undefined
   IaGerando: { geracaoId: string }
   IaRedefinir: { planoId: string }
+  /** Revisão do plano gerado antes de salvar (RF06). */
+  IaRevisao: { planoId: string }
   AvaliacaoProgresso: undefined
   MetasVolume: undefined
 }

@@ -39,6 +39,12 @@ export interface PlanoIa {
   id: string
   nome: string
   ativo: boolean
+  /** Gerado e ainda não aceito nem descartado (RF06): não aparece em nenhuma listagem. */
+  pendente_revisao: boolean
+  created_at: string
   redefinicoes_usadas: number
   redefinicoes_restantes: number
+  limite_redefinicoes: number
+  /** Preenchido quando o plano veio de uma redefinição: descartá-lo gasta a redefinição do plano base. */
+  plano_anterior_id: string | null
 }

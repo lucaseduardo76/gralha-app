@@ -1,12 +1,12 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
-import { ChartLine, Copy, Pencil, Play, Repeat, Trash2, Wand2 } from 'lucide-react-native'
+import { ChartLine, Copy, Pencil, Play, Trash2, Wand2 } from 'lucide-react-native'
 import { useState } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import { getPlanoIa } from '../../api/ia'
 import { copiarTreino, excluirTreino, getTreino, substituirPrescricao } from '../../api/treinos'
-import { BadgeOrigem, ConfirmSheet, ItemTreinoLinha, TrocarExercicioSheet } from '../../components/treinos'
+import { BadgeOrigem, BotaoTrocar, ConfirmSheet, ItemTreinoLinha, TrocarExercicioSheet } from '../../components/treinos'
 import { Button, ErrorState, Loading, SectionHeader } from '../../components/ui'
 import { toApiError } from '../../lib/api'
 import { diasSemanaTexto, MODALIDADE_LABEL } from '../../lib/format'
@@ -135,16 +135,7 @@ export function TreinoDetalheScreen({ route, navigation }: NativeStackScreenProp
               item={item}
               posicao={i + 1}
               onPress={() => navigation.navigate('ExercicioDetalhe', { id: item.exercicio.id, nome: item.exercicio.nome })}
-              direita={
-                <Pressable
-                  onPress={() => abrirTroca(item.id)}
-                  accessibilityLabel={`Trocar ${item.exercicio.nome}`}
-                  hitSlop={8}
-                  className="h-10 w-10 items-center justify-center rounded-full bg-primary/15 active:opacity-70"
-                >
-                  <Repeat size={20} color={colors.primary} />
-                </Pressable>
-              }
+              direita={<BotaoTrocar nome={item.exercicio.nome} onPress={() => abrirTroca(item.id)} />}
             />
           ))
         ) : (

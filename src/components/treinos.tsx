@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronRight, SearchX, Sparkles } from 'lucide-react-native'
+import { CalendarDays, ChevronRight, Repeat, SearchX, Sparkles } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { getSubstitutosNaSessao } from '../api/sessoes'
@@ -111,6 +111,20 @@ export function ConfirmSheet({
         </View>
       </View>
     </BottomSheet>
+  )
+}
+
+/** Botão redondo de "trocar exercício", na direita da ItemTreinoLinha. */
+export function BotaoTrocar({ nome, onPress }: { nome: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={`Trocar ${nome}`}
+      hitSlop={8}
+      className="h-10 w-10 items-center justify-center rounded-full bg-primary/15 active:opacity-70"
+    >
+      <Repeat size={20} color={colors.primary} />
+    </Pressable>
   )
 }
 

@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, Dumbbell, Flag, Plus, Repeat, Timer, Trash2, X } from 'lucide-react-native'
+import { Check, Dumbbell, Flag, Plus, Timer, Trash2, X } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { ExercicioMidia, gifDaMiniatura } from '../../components/ExercicioMidia'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { descartarSessao, finalizarSessao, getSessao, getSessaoEmAndamento, iniciarSessao, salvarSeries, substituirNaSessao } from '../../api/sessoes'
-import { ConfirmSheet, TrocarExercicioSheet } from '../../components/treinos'
+import { BotaoTrocar, ConfirmSheet, TrocarExercicioSheet } from '../../components/treinos'
 import { Button, EmptyState, ErrorState, Loading } from '../../components/ui'
 import { useTheme } from '../../context/ThemeContext'
 import { toApiError } from '../../lib/api'
@@ -426,14 +426,7 @@ function CartaoExercicio({
             <Check size={16} color="#fff" strokeWidth={3} />
           </View>
         ) : (
-          <Pressable
-            onPress={onTrocar}
-            accessibilityLabel={`Trocar ${item.nome}`}
-            hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full bg-primary/15 active:opacity-70"
-          >
-            <Repeat size={20} color={colors.primary} />
-          </Pressable>
+          <BotaoTrocar nome={item.nome} onPress={onTrocar} />
         )}
       </View>
 

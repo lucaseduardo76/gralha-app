@@ -15,7 +15,7 @@ import { HojeScreen } from '../screens/hoje/HojeScreen'
 import { AlterarSenhaScreen, EditarPerfilScreen } from '../screens/perfil/EditarPerfilScreens'
 import { PerfilScreen } from '../screens/perfil/PerfilScreen'
 import { ProgressoScreen } from '../screens/progresso/ProgressoScreen'
-import { IaGerandoScreen, IaQuestionarioScreen, IaRedefinirScreen } from '../screens/ia/IaScreens'
+import { IaGerandoScreen, IaQuestionarioScreen, IaRedefinirScreen, IaRevisaoScreen } from '../screens/ia/IaScreens'
 import { ResultadosScreen, SessaoDetalheScreen } from '../screens/resultados/ResultadosScreen'
 import { ResumoSessaoScreen } from '../screens/sessao/ResumoSessaoScreen'
 import { MetasVolumeScreen } from '../screens/acompanhamento/MetasVolumeScreen'
@@ -105,6 +105,7 @@ export function RootNavigator() {
       <AppStack.Screen name="IaQuestionario" component={IaQuestionarioScreen} options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       <AppStack.Screen name="IaGerando" component={IaGerandoScreen} options={{ title: 'IA', headerBackVisible: false, gestureEnabled: false }} />
       <AppStack.Screen name="IaRedefinir" component={IaRedefinirScreen} options={{ title: 'Ajustar com a IA' }} />
+      <AppStack.Screen name="IaRevisao" component={IaRevisaoScreen} options={{ title: 'Plano da IA', gestureEnabled: false }} />
       <AppStack.Screen name="AvaliacaoProgresso" component={AvaliacaoProgressoScreen} options={{ title: 'Avaliação de progresso' }} />
       <AppStack.Screen name="MetasVolume" component={MetasVolumeScreen} options={{ title: 'Metas de volume semanal' }} />
     </AppStack.Navigator>
