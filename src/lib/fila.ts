@@ -23,6 +23,9 @@ function abrirBanco() {
       tentativas integer not null default 0,
       ultimo_erro text
     );`)
+    // perfil_id veio depois: bancos criados antes ganham a coluna (registros antigos ficam com null).
+    const colunas = await db.getAllAsync<{ name: string }>('pragma table_info(outbox)')
+    if (!colunas.some((c) => c.name === 'perfil_id')) await db.execAsync('alter table outbox add column perfil_id text')
     return db
   })()
   return banco
@@ -34,8 +37,8 @@ const repo: RepositorioFila = {
   },
   async inserir(i) {
     await (await abrirBanco()).runAsync(
-      'insert into outbox (id, tipo, sessao_id, corpo, criado_em, tentativas, ultimo_erro) values (?, ?, ?, ?, ?, ?, ?)',
-      i.id, i.tipo, i.sessao_id, i.corpo, i.criado_em, i.tentativas, i.ultimo_erro,
+      'insert into outbox (id, tipo, sessao_id, perfil_id, corpo, criado_em, tentativas, ultimo_erro) values (?, ?, ?, ?, ?, ?, ?, ?)',
+      i.id, i.tipo, i.sessao_id, i.perfil_id, i.corpo, i.criado_em, i.tentativas, i.ultimo_erro,
     )
   },
   async remover(id) {
@@ -55,6 +58,7 @@ const repo: RepositorioFila = {
 /** Rota e método de cada tipo de ação; o corpo é o guardado na fila. */
 const ROTAS: Record<TipoAcao, (sessaoId: string) => { metodo: 'post' | 'put'; url: string }> = {
   iniciar_sessao: () => ({ metodo: 'post', url: '/sessoes' }),
+  substituir_exercicio: (id) => ({ metodo: 'post', url: `/sessoes/${id}/substituicoes` }),
   salvar_series: (id) => ({ metodo: 'put', url: `/sessoes/${id}/series` }),
   finalizar_sessao: (id) => ({ metodo: 'post', url: `/sessoes/${id}/finalizar` }),
   descartar_sessao: (id) => ({ metodo: 'post', url: `/sessoes/${id}/descartar` }),
@@ -101,8 +105,16 @@ export function temPendencias(sessaoId: string): boolean {
 
 // --- Operações ---
 
-export async function adicionarNaFila(acao: Omit<NovaAcao, 'id' | 'criado_em'> & { id: string }) {
-  await enfileirar(repo, { ...acao, criado_em: new Date().toISOString() })
+/** Conta logada (o AuthContext avisa): cada registro guarda a conta, e só os dela são enviados. */
+let contaAtual: string | null = null
+
+export function definirContaDaFila(perfilId: string | null) {
+  contaAtual = perfilId
+  if (perfilId) void sincronizar()
+}
+
+export async function adicionarNaFila(acao: Omit<NovaAcao, 'id' | 'criado_em' | 'perfil_id'> & { id: string }) {
+  await enfileirar(repo, { ...acao, perfil_id: contaAtual, criado_em: new Date().toISOString() })
   await recarregar()
   void sincronizar()
 }
@@ -117,10 +129,10 @@ export function aoSincronizar(callback: () => void) {
 
 /** Envia a fila; uma sincronização por vez (chamadas durante o envio esperam a mesma). */
 export function sincronizar(): Promise<void> {
-  if (!onlineManager.isOnline()) return Promise.resolve()
+  if (!onlineManager.isOnline() || !contaAtual) return Promise.resolve()
   emAndamento ??= (async () => {
     try {
-      const r = await processarFila(repo, enviar, () => new Date().toISOString())
+      const r = await processarFila(repo, enviar, () => new Date().toISOString(), contaAtual)
       if (r.enviados > 0) aoEnviar?.()
     } finally {
       await recarregar()

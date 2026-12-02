@@ -4,12 +4,26 @@
  * lógica ser testada sem banco (ver __tests__/outbox.test.ts).
  */
 
-export type TipoAcao = 'iniciar_sessao' | 'salvar_series' | 'finalizar_sessao' | 'descartar_sessao' | 'dor_sessao' | 'checkins_lesao'
+export type TipoAcao =
+  | 'iniciar_sessao'
+  | 'substituir_exercicio'
+  | 'salvar_series'
+  | 'finalizar_sessao'
+  | 'descartar_sessao'
+  | 'dor_sessao'
+  | 'checkins_lesao'
+
+/** O servidor aceita sessões com início ou fim de até 7 dias atrás; depois disso, 400 definitivo. */
+export const PRAZO_ENVIO_DIAS = 7
+/** A partir de quantos dias restantes o app avisa que o treino precisa ser enviado. */
+export const AVISO_PRAZO_DIAS = 2
 
 export interface ItemFila {
   id: string
   tipo: TipoAcao
   sessao_id: string
+  /** Conta que fez a ação: a fila só envia com a mesma conta logada (null em registros antigos). */
+  perfil_id: string | null
   /** JSON do corpo do request. */
   corpo: string
   /** ISO; define a ordem de envio. */
@@ -47,13 +61,16 @@ export interface NovaAcao {
   id: string
   tipo: TipoAcao
   sessao_id: string
+  perfil_id: string | null
   corpo: unknown
   criado_em: string
 }
 
 /**
  * Enfileira uma ação. salvar_series substitui as anteriores pendentes da mesma sessão (o PUT troca o estado inteiro),
- * mantendo a posição da mais antiga para continuar antes do finalizar.
+ * mantendo a posição da mais antiga para continuar antes do finalizar. Exceção: se houver uma troca de exercício
+ * pendente depois dessa posição, as séries vão para o fim, porque elas já usam o exercício novo e o servidor só o
+ * conhece depois da troca.
  */
 export async function enfileirar(repo: RepositorioFila, acao: NovaAcao): Promise<void> {
   let criadoEm = acao.criado_em
@@ -63,8 +80,32 @@ export async function enfileirar(repo: RepositorioFila, acao: NovaAcao): Promise
       if (a.criado_em < criadoEm) criadoEm = a.criado_em
       await repo.remover(a.id)
     }
+    const trocas = await repo.pendentesDe(acao.sessao_id, 'substituir_exercicio')
+    if (trocas.some((t) => t.criado_em >= criadoEm)) criadoEm = acao.criado_em
   }
-  await repo.inserir({ id: acao.id, tipo: acao.tipo, sessao_id: acao.sessao_id, corpo: JSON.stringify(acao.corpo), criado_em: criadoEm, tentativas: 0, ultimo_erro: null })
+  await repo.inserir({
+    id: acao.id,
+    tipo: acao.tipo,
+    sessao_id: acao.sessao_id,
+    perfil_id: acao.perfil_id,
+    corpo: JSON.stringify(acao.corpo),
+    criado_em: criadoEm,
+    tentativas: 0,
+    ultimo_erro: null,
+  })
+}
+
+/**
+ * Sessões da fila perto do limite de 7 dias do servidor, contado da ação mais antiga de cada uma (o início do treino).
+ * Devolve o prazo de cada uma, para o aviso na Sincronização.
+ */
+export function sessoesPertoDoPrazo(itens: ItemFila[], agora: Date): { sessao_id: string; limite: Date }[] {
+  const inicio = new Map<string, string>()
+  for (const i of itens) if (!inicio.has(i.sessao_id) || i.criado_em < inicio.get(i.sessao_id)!) inicio.set(i.sessao_id, i.criado_em)
+  const dia = 24 * 60 * 60 * 1000
+  return [...inicio]
+    .map(([sessao_id, criado]) => ({ sessao_id, limite: new Date(new Date(criado).getTime() + PRAZO_ENVIO_DIAS * dia) }))
+    .filter((s) => s.limite.getTime() - agora.getTime() <= AVISO_PRAZO_DIAS * dia)
 }
 
 export interface ResumoProcessamento {
@@ -81,8 +122,14 @@ export interface ResumoProcessamento {
  * - conflito: se a sessão em andamento no servidor tem ações na fila, deixa a ordem resolver (elas são enviadas
  *   antes); se não tem, marca o conflito para o usuário decidir na tela de Sincronização.
  */
-export async function processarFila(repo: RepositorioFila, enviar: (item: ItemFila) => Promise<ResultadoEnvio>, agora: () => string): Promise<ResumoProcessamento> {
-  const itens = await repo.listar()
+export async function processarFila(
+  repo: RepositorioFila,
+  enviar: (item: ItemFila) => Promise<ResultadoEnvio>,
+  agora: () => string,
+  /** Conta logada: registros de outra conta ficam esperando (a fila nunca envia em nome de outra pessoa). */
+  perfilAtual: string | null,
+): Promise<ResumoProcessamento> {
+  const itens = (await repo.listar()).filter((i) => i.perfil_id === null || i.perfil_id === perfilAtual)
   const bloqueadas = new Set<string>()
   let enviados = 0
   for (const item of itens) {

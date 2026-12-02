@@ -5,7 +5,8 @@ import { Text, View } from 'react-native'
 import { descartarSessao } from '../api/sessoes'
 import { toApiError } from '../lib/api'
 import { removerSessaoDaFila, sincronizar, useFila } from '../lib/fila'
-import { PREFIXO_CONFLITO } from '../lib/outbox'
+import { diaEHora } from '../lib/format'
+import { PREFIXO_CONFLITO, sessoesPertoDoPrazo } from '../lib/outbox'
 import { useOnline } from '../lib/rede'
 import { colors } from '../lib/theme'
 import { ConfirmSheet } from './treinos'
@@ -41,6 +42,8 @@ export function Sincronizacao() {
 
   // Um aviso por sessão com erro (as outras ações dela esperam a primeira).
   const comErro = [...new Map(fila.filter((i) => i.ultimo_erro).map((i) => [i.sessao_id, i])).values()]
+  // Depois de 7 dias o servidor recusa o treino: avisa quando faltam 2 dias ou menos.
+  const pertoDoPrazo = sessoesPertoDoPrazo(fila, new Date())
 
   return (
     <View className="gap-3 rounded-3xl bg-surface p-4 dark:bg-surface-dark">
@@ -53,6 +56,17 @@ export function Sincronizacao() {
           </Text>
         </View>
       </View>
+
+      {pertoDoPrazo.map((p) => (
+        <View key={`prazo-${p.sessao_id}`} className="flex-row gap-2 rounded-2xl bg-danger/15 p-3">
+          <TriangleAlert size={18} color={colors.danger} />
+          <Text className="flex-1 font-medium text-sm text-ink dark:text-ink-dark">
+            {p.limite.getTime() > Date.now()
+              ? `Conecte-se até ${diaEHora(p.limite)} para enviar um treino feito sem conexão. Depois disso ele não é mais aceito.`
+              : 'Um treino feito sem conexão passou do prazo de 7 dias e não será aceito.'}
+          </Text>
+        </View>
+      ))}
 
       {comErro.map((i) => {
         const conflito = i.ultimo_erro!.startsWith(PREFIXO_CONFLITO)
@@ -83,7 +97,7 @@ export function Sincronizacao() {
         title={confirmar?.tipo === 'conflito' ? 'Descartar treino' : 'Não enviar'}
         message={
           confirmar?.tipo === 'conflito'
-            ? 'O treino em andamento no servidor será descartado e não conta nos resultados. Os treinos deste aparelho serão enviados.'
+            ? 'O treino em andamento no servidor será descartado: as séries registradas nele se perdem e ele não conta nos resultados. Os treinos deste aparelho serão enviados.'
             : 'Os registros deste treino serão apagados do aparelho e não chegam ao servidor.'
         }
         confirmLabel={confirmar?.tipo === 'conflito' ? 'Descartar' : 'Apagar'}

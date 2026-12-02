@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { classificarErro, enfileirar, processarFila, PREFIXO_CONFLITO, type ItemFila, type RepositorioFila, type ResultadoEnvio, type TipoAcao } from '../outbox'
+import { classificarErro, enfileirar, processarFila, PREFIXO_CONFLITO, sessoesPertoDoPrazo, type ItemFila, type RepositorioFila, type ResultadoEnvio, type TipoAcao } from '../outbox'
 
 /** SQLite "mockado": mesma interface do repositório real, em memória. */
 function repoEmMemoria(): RepositorioFila & { itens: ItemFila[] } {
@@ -31,7 +31,7 @@ let relogio = 0
 const instante = () => `2026-12-01T10:${String(relogio++).padStart(2, '0')}:00Z`
 
 async function acao(repo: RepositorioFila, id: string, tipo: TipoAcao, sessao: string, corpo: unknown = {}) {
-  await enfileirar(repo, { id, tipo, sessao_id: sessao, corpo, criado_em: instante() })
+  await enfileirar(repo, { id, tipo, sessao_id: sessao, perfil_id: 'u1', corpo, criado_em: instante() })
 }
 
 const enviadosPor = (respostas: Record<string, ResultadoEnvio> = {}) => {
@@ -48,6 +48,15 @@ describe('enfileirar', () => {
     const repo = repoEmMemoria()
     await acao(repo, 'a', 'iniciar_sessao', 's1', { treino_id: 't1' })
     expect(repo.itens[0]).toMatchObject({ tipo: 'iniciar_sessao', sessao_id: 's1', corpo: '{"treino_id":"t1"}', tentativas: 0, ultimo_erro: null })
+  })
+
+  it('séries depois de uma troca vão para o fim (já usam o exercício novo)', async () => {
+    const repo = repoEmMemoria()
+    await acao(repo, 'ini', 'iniciar_sessao', 's1')
+    await acao(repo, 'series1', 'salvar_series', 's1', { series: ['A'] })
+    await acao(repo, 'troca', 'substituir_exercicio', 's1', { exercicio_original_id: 'A', exercicio_id: 'X' })
+    await acao(repo, 'series2', 'salvar_series', 's1', { series: ['X'] })
+    expect((await repo.listar()).map((i) => i.id)).toEqual(['ini', 'troca', 'series2'])
   })
 
   it('compacta salvar_series da mesma sessão, mantendo a posição antes do finalizar', async () => {
@@ -74,7 +83,7 @@ describe('processarFila', () => {
     await acao(repo, 'dor', 'dor_sessao', 's1')
     const { enviados, enviar } = enviadosPor()
 
-    expect(await processarFila(repo, enviar, instante)).toEqual({ enviados: 4, parouPorRede: false })
+    expect(await processarFila(repo, enviar, instante, 'u1')).toEqual({ enviados: 4, parouPorRede: false })
     expect(enviados).toEqual(['ini', 'series', 'fim', 'dor'])
     expect(repo.itens).toEqual([])
   })
@@ -86,7 +95,7 @@ describe('processarFila', () => {
     await acao(repo, 'outra', 'iniciar_sessao', 's2')
     const { enviados, enviar } = enviadosPor({ series: { tipo: 'rede' } })
 
-    expect(await processarFila(repo, enviar, instante)).toEqual({ enviados: 1, parouPorRede: true })
+    expect(await processarFila(repo, enviar, instante, 'u1')).toEqual({ enviados: 1, parouPorRede: true })
     expect(enviados).toEqual(['ini', 'series'])
     expect((await repo.listar()).map((i) => i.id)).toEqual(['series', 'outra'])
     expect(repo.itens.every((i) => i.tentativas === 0)).toBe(true)
@@ -99,7 +108,7 @@ describe('processarFila', () => {
     await acao(repo, 'ini2', 'iniciar_sessao', 's2')
     const { enviados, enviar } = enviadosPor({ ini1: { tipo: 'regra', mensagem: 'A data de início não pode ter mais de 7 dias.' } })
 
-    expect(await processarFila(repo, enviar, instante)).toEqual({ enviados: 1, parouPorRede: false })
+    expect(await processarFila(repo, enviar, instante, 'u1')).toEqual({ enviados: 1, parouPorRede: false })
     expect(enviados).toEqual(['ini1', 'ini2'])
     const fila = await repo.listar()
     expect(fila.map((i) => i.id)).toEqual(['fim1', 'ini1'])
@@ -112,7 +121,7 @@ describe('processarFila', () => {
     await acao(repo, 'fimVelha', 'finalizar_sessao', 'velha')
     const { enviar } = enviadosPor({ iniNova: { tipo: 'conflito', sessaoEmAndamento: 'velha' } })
 
-    await processarFila(repo, enviar, instante)
+    await processarFila(repo, enviar, instante, 'u1')
     expect(repo.itens.find((i) => i.id === 'iniNova')?.ultimo_erro).toBe('Aguardando o envio de outro treino.')
     expect(repo.itens.find((i) => i.id === 'fimVelha')).toBeUndefined()
   })
@@ -122,8 +131,27 @@ describe('processarFila', () => {
     await acao(repo, 'ini', 'iniciar_sessao', 'nova')
     const { enviar } = enviadosPor({ ini: { tipo: 'conflito', sessaoEmAndamento: 'do-servidor' } })
 
-    await processarFila(repo, enviar, instante)
+    await processarFila(repo, enviar, instante, 'u1')
     expect(repo.itens[0].ultimo_erro).toBe(`${PREFIXO_CONFLITO}do-servidor`)
+  })
+})
+
+describe('conta e prazo', () => {
+  it('só envia os registros da conta logada', async () => {
+    const repo = repoEmMemoria()
+    await acao(repo, 'meu', 'iniciar_sessao', 's1')
+    await enfileirar(repo, { id: 'outro', tipo: 'iniciar_sessao', sessao_id: 's2', perfil_id: 'u2', corpo: {}, criado_em: instante() })
+    const { enviados, enviar } = enviadosPor()
+    await processarFila(repo, enviar, instante, 'u1')
+    expect(enviados).toEqual(['meu'])
+    expect(repo.itens.map((i) => i.id)).toEqual(['outro'])
+  })
+
+  it('avisa as sessões a 2 dias ou menos do limite de 7 dias', () => {
+    const item = (sessao: string, criado: string) => ({ id: sessao + criado, tipo: 'iniciar_sessao' as const, sessao_id: sessao, perfil_id: 'u1', corpo: '{}', criado_em: criado, tentativas: 0, ultimo_erro: null })
+    const agora = new Date('2026-12-10T12:00:00Z')
+    const perto = sessoesPertoDoPrazo([item('velha', '2026-12-05T10:00:00Z'), item('velha', '2026-12-06T10:00:00Z'), item('nova', '2026-12-09T10:00:00Z')], agora)
+    expect(perto).toEqual([{ sessao_id: 'velha', limite: new Date('2026-12-12T10:00:00Z') }])
   })
 })
 

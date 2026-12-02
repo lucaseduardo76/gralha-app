@@ -5,6 +5,7 @@ import * as authApi from '../api/auth'
 import { getPerfil } from '../api/usuarios'
 import { onSessionExpired, refreshAccessToken, toApiError } from '../lib/api'
 import { limparDadosLocais, NOME_USUARIO } from '../lib/dadosLocais'
+import { definirContaDaFila } from '../lib/fila'
 import { clearTokens, decodeToken, getAccessToken, getRefreshToken, saveTokens } from '../lib/token'
 import type { AuthResponse, Role } from '../types/auth'
 
@@ -73,6 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => onSessionExpired(() => void encerrarSessaoLocal()), [encerrarSessaoLocal])
+
+  // F7: a fila de envio só manda os registros da conta logada.
+  useEffect(() => definirContaDaFila(usuario?.id ?? null), [usuario?.id])
 
   const entrar = async (resposta: AuthResponse) => {
     await saveTokens(resposta.access_token, resposta.refresh_token)
