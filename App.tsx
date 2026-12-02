@@ -20,6 +20,7 @@ import { AuthProvider } from './src/context/AuthContext'
 import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 import { loadApiUrl } from './src/lib/env'
 import { CHAVE_CACHE, devePersistir, IDADE_MAXIMA_CACHE_MS } from './src/lib/offline'
+import { ligarCatalogo } from './src/lib/catalogoLocal'
 import { aoSincronizar, ligarFila } from './src/lib/fila'
 import { ligarEstadoDaRede } from './src/lib/rede'
 import { colors } from './src/lib/theme'
@@ -56,6 +57,7 @@ aoSincronizar(() => {
     void queryClient.invalidateQueries({ queryKey })
 })
 ligarFila()
+ligarCatalogo()
 
 function AppContent() {
   const { theme, palette } = useTheme()

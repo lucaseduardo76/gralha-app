@@ -149,7 +149,20 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
       const iniciadaEm = new Date().toISOString()
       const s = sessaoLocal(idNovo, treino, iniciadaEm, hoje?.ultimo_resultado_por_exercicio)
       await AsyncStorage.setItem(SESSAO_LOCAL, JSON.stringify(s))
-      await adicionarNaFila({ id: uuid(), tipo: 'iniciar_sessao', sessao_id: s.id, corpo: { id: s.id, treino_id: id, iniciada_em: iniciadaEm } })
+      // Os itens que o app usou vão junto: se o treino mudar no servidor antes do envio, a sessão continua sendo a que
+      // a pessoa fez (sem isso, as séries e trocas seriam recusadas como "não faz parte deste treino").
+      const itens = s.itens.map((i) => ({
+        prescricao_id: i.prescricao_id,
+        exercicio_id: i.exercicio_id,
+        ordem: i.ordem,
+        series_alvo: i.series_alvo,
+        repeticoes_alvo: i.repeticoes_alvo,
+        carga_alvo_kg: i.carga_alvo_kg,
+        descanso_alvo_seg: i.descanso_alvo_seg,
+        distancia_alvo_km: i.distancia_alvo_km,
+        duracao_alvo_seg: i.duracao_alvo_seg,
+      }))
+      await adicionarNaFila({ id: uuid(), tipo: 'iniciar_sessao', sessao_id: s.id, corpo: { id: s.id, treino_id: id, iniciada_em: iniciadaEm, itens } })
       return s
     },
     [queryClient, idNovo],

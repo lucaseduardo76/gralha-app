@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { limparCatalogoLocal } from './catalogoLocal'
 import { limparFila } from './fila'
 import { CHAVE_CACHE } from './offline'
 
@@ -14,6 +15,7 @@ export const NOME_USUARIO = 'usuario-nome'
  */
 export async function limparDadosLocais() {
   await limparFila()
+  await limparCatalogoLocal()
   const chaves = await AsyncStorage.getAllKeys()
   const daConta = chaves.filter((c) => c === CHAVE_CACHE || c === SESSAO_LOCAL || c === NOME_USUARIO || c.startsWith('sessao-rascunho:'))
   await AsyncStorage.multiRemove(daConta)

@@ -39,6 +39,8 @@ export function CatalogoScreen() {
         ? listarExerciciosAdmin({ q, grupo_muscular_id: grupo, equipamento, incluir_inativos: true })
         : listarExercicios({ q, grupo_muscular_id: grupo, equipamento }),
     placeholderData: (anterior) => anterior,
+    // F7: sem conexão, a busca vem do catálogo guardado no aparelho.
+    networkMode: 'always',
   })
 
   return (
@@ -117,7 +119,7 @@ export function ExercicioDetalheScreen({ route, navigation }: NativeStackScreenP
   const queryClient = useQueryClient()
   const [confirmar, setConfirmar] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const exercicio = useQuery({ queryKey: ['exercicio', route.params.id], queryFn: () => getExercicio(route.params.id) })
+  const exercicio = useQuery({ queryKey: ['exercicio', route.params.id], queryFn: () => getExercicio(route.params.id), networkMode: 'always' })
 
   const atualizarCaches = async () => {
     await queryClient.invalidateQueries({ queryKey: ['exercicios'] })

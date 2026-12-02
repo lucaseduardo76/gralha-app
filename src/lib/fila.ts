@@ -1,35 +1,13 @@
 import { onlineManager } from '@tanstack/react-query'
-import * as SQLite from 'expo-sqlite'
 import { useSyncExternalStore } from 'react'
 import { api, toApiError } from './api'
+import { abrirBanco } from './banco'
 import { classificarErro, enfileirar, processarFila, type ItemFila, type NovaAcao, type RepositorioFila, type ResultadoEnvio, type TipoAcao } from './outbox'
 
 /**
  * Lado do aparelho da fila de envio (F7): armazenamento em SQLite, envio de cada tipo de ação para o backend e os
  * gatilhos de sincronização. A lógica (ordem, compactação, bloqueio por sessão) fica em outbox.ts.
  */
-
-let banco: Promise<SQLite.SQLiteDatabase> | null = null
-
-function abrirBanco() {
-  banco ??= (async () => {
-    const db = await SQLite.openDatabaseAsync('gralhafit.db')
-    await db.execAsync(`create table if not exists outbox (
-      id text primary key,
-      tipo text not null,
-      sessao_id text not null,
-      corpo text not null,
-      criado_em text not null,
-      tentativas integer not null default 0,
-      ultimo_erro text
-    );`)
-    // perfil_id veio depois: bancos criados antes ganham a coluna (registros antigos ficam com null).
-    const colunas = await db.getAllAsync<{ name: string }>('pragma table_info(outbox)')
-    if (!colunas.some((c) => c.name === 'perfil_id')) await db.execAsync('alter table outbox add column perfil_id text')
-    return db
-  })()
-  return banco
-}
 
 const repo: RepositorioFila = {
   async listar() {
