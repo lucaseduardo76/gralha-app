@@ -1,6 +1,8 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import { BookOpen, ClipboardList, House, User, type LucideIcon } from 'lucide-react-native'
+import { useQuery } from '@tanstack/react-query'
+import { BookOpen, ChartColumn, ClipboardList, House, User, type LucideIcon } from 'lucide-react-native'
+import { getSubstitutosDosTreinos } from '../api/treinos'
 import { Loading, Screen } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -14,9 +16,11 @@ import { ExercicioFormScreen } from '../screens/catalogo/ExercicioFormScreen'
 import { HojeScreen } from '../screens/hoje/HojeScreen'
 import { AlterarSenhaScreen, EditarPerfilScreen } from '../screens/perfil/EditarPerfilScreens'
 import { PerfilScreen } from '../screens/perfil/PerfilScreen'
-import { IaGerandoScreen, IaQuestionarioScreen, IaRedefinirScreen } from '../screens/ia/IaScreens'
+import { ProgressoScreen } from '../screens/progresso/ProgressoScreen'
+import { IaGerandoScreen, IaQuestionarioScreen, IaRedefinirScreen, IaRevisaoScreen } from '../screens/ia/IaScreens'
 import { ResultadosScreen, SessaoDetalheScreen } from '../screens/resultados/ResultadosScreen'
 import { ResumoSessaoScreen } from '../screens/sessao/ResumoSessaoScreen'
+import { MetasVolumeScreen } from '../screens/acompanhamento/MetasVolumeScreen'
 import { AvaliacaoProgressoScreen } from '../screens/avaliacao/AvaliacaoProgressoScreen'
 import { SessaoScreen } from '../screens/sessao/SessaoScreen'
 import { TreinoDetalheScreen } from '../screens/treinos/TreinoDetalheScreen'
@@ -35,6 +39,9 @@ const tabIcon = (Icon: LucideIcon) =>
 
 function AppTabs() {
   const { palette } = useTheme()
+  // F7: substitutos pré-calculados dos treinos ativos, guardados para trocar exercício sem conexão. Observados aqui
+  // (sempre montado com login) para se atualizarem quando a fila envia algo ou o perfil e as lesões mudam.
+  useQuery({ queryKey: ['treinos-substitutos'], queryFn: getSubstitutosDosTreinos, staleTime: 5 * 60_000 })
   return (
     <Tabs.Navigator
       screenOptions={{
@@ -47,6 +54,7 @@ function AppTabs() {
     >
       <Tabs.Screen name="Hoje" component={HojeScreen} options={{ tabBarIcon: tabIcon(House) }} />
       <Tabs.Screen name="Treinos" component={TreinosScreen} options={{ tabBarIcon: tabIcon(ClipboardList) }} />
+      <Tabs.Screen name="Progresso" component={ProgressoScreen} options={{ tabBarIcon: tabIcon(ChartColumn) }} />
       <Tabs.Screen name="Catalogo" component={CatalogoScreen} options={{ title: 'Exercícios', tabBarIcon: tabIcon(BookOpen) }} />
       <Tabs.Screen name="Perfil" component={PerfilScreen} options={{ tabBarIcon: tabIcon(User) }} />
     </Tabs.Navigator>
@@ -102,7 +110,9 @@ export function RootNavigator() {
       <AppStack.Screen name="IaQuestionario" component={IaQuestionarioScreen} options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       <AppStack.Screen name="IaGerando" component={IaGerandoScreen} options={{ title: 'IA', headerBackVisible: false, gestureEnabled: false }} />
       <AppStack.Screen name="IaRedefinir" component={IaRedefinirScreen} options={{ title: 'Ajustar com a IA' }} />
+      <AppStack.Screen name="IaRevisao" component={IaRevisaoScreen} options={{ title: 'Plano da IA', gestureEnabled: false }} />
       <AppStack.Screen name="AvaliacaoProgresso" component={AvaliacaoProgressoScreen} options={{ title: 'Avaliação de progresso' }} />
+      <AppStack.Screen name="MetasVolume" component={MetasVolumeScreen} options={{ title: 'Metas de volume semanal' }} />
     </AppStack.Navigator>
   )
 }

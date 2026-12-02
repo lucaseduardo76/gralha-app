@@ -3,13 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
 import { ArrowLeft, CircleAlert, Minus, Plus, Sparkles, Wand2 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { gerarTreinosIa, getGeracao, getPlanoIa, getQuestionario, redefinirPlanoIa, salvarRespostasIa } from '../../api/ia'
-import { Button, EmptyState, ErrorState, Loading, OptionCard } from '../../components/ui'
+import { aceitarPlanoIa, descartarPlanoIa, gerarTreinosIa, getGeracao, getPlanoIa, getQuestionario, getTreinosDoPlanoIa, redefinirPlanoIa, salvarRespostasIa } from '../../api/ia'
+import { substituirPrescricao } from '../../api/treinos'
+import { BotaoTrocar, ConfirmSheet, ItemTreinoLinha, MotivoVolume, TrocarExercicioSheet } from '../../components/treinos'
+import { Button, EmptyState, ErrorState, Loading, OptionCard, SectionHeader } from '../../components/ui'
 import { useTheme } from '../../context/ThemeContext'
 import { toApiError } from '../../lib/api'
+import { diasSemanaTexto, MODALIDADE_LABEL } from '../../lib/format'
 import { colors } from '../../lib/theme'
 import type { AppStackParams } from '../../navigation/types'
 import type { PerguntaIa, RespostaIa } from '../../types/ia'
@@ -41,7 +44,11 @@ export function IaQuestionarioScreen({ navigation, route }: NativeStackScreenPro
 
   const gerar = useMutation({
     mutationFn: () => gerarTreinosIa(respostas),
-    onSuccess: (g) => navigation.replace('IaGerando', { geracaoId: g.geracao_id }),
+    onSuccess: (g) => {
+      // As respostas podem ter mudado as lesões ativas (e as fases delas).
+      queryClient.invalidateQueries({ queryKey: ['lesoes-fases'] })
+      navigation.replace('IaGerando', { geracaoId: g.geracao_id })
+    },
     onError: (e) => {
       const err = toApiError(e)
       const emAndamento = err.status === 409 ? (err.data?.geracao_id as string | undefined) : undefined
@@ -54,6 +61,9 @@ export function IaQuestionarioScreen({ navigation, route }: NativeStackScreenPro
     mutationFn: () => salvarRespostasIa(respostas),
     onSuccess: (q) => {
       queryClient.setQueryData(['ia-questionario'], q)
+      queryClient.invalidateQueries({ queryKey: ['lesoes-fases'] })
+      // Equipamentos e lesões mudam a lista de substitutos guardada para trocar sem conexão.
+      queryClient.invalidateQueries({ queryKey: ['treinos-substitutos'] })
       navigation.goBack()
     },
     onError: (e) => setErro(toApiError(e).message),
@@ -176,9 +186,8 @@ function Campo({ pergunta: p, valor, onChange }: { pergunta: PerguntaIa; valor: 
 
 const DICAS = ['Analisando seu perfil…', 'Escolhendo exercícios do catálogo…', 'Respeitando seus equipamentos e lesões…', 'Distribuindo os treinos na semana…']
 
-/** Acompanha a geração (polling de GET /ia/geracoes/{id}) até concluir ou falhar. */
+/** Acompanha a geração (polling de GET /ia/geracoes/{id}) até concluir ou falhar; concluída, abre a revisão. */
 export function IaGerandoScreen({ route, navigation }: NativeStackScreenProps<AppStackParams, 'IaGerando'>) {
-  const queryClient = useQueryClient()
   const [dica, setDica] = useState(0)
   const geracao = useQuery({
     queryKey: ['ia-geracao', route.params.geracaoId],
@@ -192,13 +201,11 @@ export function IaGerandoScreen({ route, navigation }: NativeStackScreenProps<Ap
     return () => clearInterval(t)
   }, [])
 
+  // RF06: o plano gerado nasce pendente; só entra em Treinos e Hoje depois de aceito na revisão.
+  const planoId = geracao.data?.plan_id
   useEffect(() => {
-    if (status === 'CONCLUIDA') {
-      queryClient.invalidateQueries({ queryKey: ['treinos'] })
-      queryClient.invalidateQueries({ queryKey: ['hoje'] })
-      queryClient.invalidateQueries({ queryKey: ['plano-ia'] })
-    }
-  }, [status, queryClient])
+    if (status === 'CONCLUIDA' && planoId) navigation.replace('IaRevisao', { planoId })
+  }, [status, planoId, navigation])
 
   if (geracao.isError) return <ErrorState message={toApiError(geracao.error).message} onRetry={() => geracao.refetch()} />
 
@@ -219,8 +226,9 @@ export function IaGerandoScreen({ route, navigation }: NativeStackScreenProps<Ap
       </View>
     )
 
-  if (status === 'CONCLUIDA')
-    return (
+  if (status === 'CONCLUIDA') return <Loading />
+
+  return (
       <View className="flex-1 justify-center gap-6 bg-background p-6 dark:bg-background-dark">
         <LinearGradient colors={[colors.primary, '#9C8BFA']} style={{ borderRadius: 32, padding: 28, alignItems: 'center', gap: 10 }}>
           <Sparkles size={48} color="#fff" />
@@ -238,7 +246,7 @@ export function IaGerandoScreen({ route, navigation }: NativeStackScreenProps<Ap
       </View>
       <Text className="text-center font-bold text-2xl text-ink dark:text-ink-dark">Montando seus treinos</Text>
       <Text className="text-center font-medium text-base text-muted dark:text-muted-dark">{DICAS[dica]}</Text>
-      <Text className="text-center font-medium text-sm text-muted dark:text-muted-dark">Isso leva até um minuto. Pode sair desta tela: o plano aparece em Treinos quando ficar pronto.</Text>
+      <Text className="text-center font-medium text-sm text-muted dark:text-muted-dark">Isso leva até um minuto.</Text>
     </View>
   )
 }
@@ -300,5 +308,144 @@ export function IaRedefinirScreen({ route, navigation }: NativeStackScreenProps<
         </View>
       )}
     </KeyboardAwareScrollView>
+  )
+}
+
+/**
+ * Revisão do plano gerado antes de salvar (RF06). O plano chega pendente: não aparece em Treinos nem em Hoje até o
+ * usuário tocar em "Salvar plano". Os exercícios já podem ser trocados aqui. Sair sem decidir deixa o plano pendente;
+ * a próxima geração o substitui.
+ */
+export function IaRevisaoScreen({ route, navigation }: NativeStackScreenProps<AppStackParams, 'IaRevisao'>) {
+  const { planoId } = route.params
+  const queryClient = useQueryClient()
+  const insets = useSafeAreaInsets()
+  const [troca, setTroca] = useState<{ itemId: string } | null>(null)
+  const [erroTroca, setErroTroca] = useState<string | null>(null)
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  const plano = useQuery({ queryKey: ['plano-ia', planoId], queryFn: () => getPlanoIa(planoId) })
+  const treinos = useQuery({ queryKey: ['plano-ia-treinos', planoId], queryFn: () => getTreinosDoPlanoIa(planoId) })
+
+  const trocar = useMutation({
+    mutationFn: (exercicioId: string) => substituirPrescricao(troca!.itemId, exercicioId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['plano-ia-treinos', planoId] })
+      setTroca(null)
+    },
+    onError: (e) => setErroTroca(toApiError(e).message),
+  })
+
+  const salvar = useMutation({
+    mutationFn: () => aceitarPlanoIa(planoId),
+    onSuccess: async () => {
+      await Promise.all(
+        [['treinos'], ['hoje'], ['plano-ia'], ['plano-ia-treinos', planoId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      )
+      navigation.navigate('Tabs', { screen: 'Treinos', params: { aba: 'ia' } })
+    },
+    onError: (e) => setErro(toApiError(e).message),
+  })
+
+  const descartar = useMutation({
+    mutationFn: () => descartarPlanoIa(planoId),
+    onSuccess: async () => {
+      setConfirmarDescarte(false)
+      // Descartar uma redefinição gasta a redefinição do plano base: o contador dele muda.
+      await queryClient.invalidateQueries({ queryKey: ['plano-ia'] })
+      navigation.popToTop()
+    },
+    onError: (e) => {
+      setConfirmarDescarte(false)
+      setErro(toApiError(e).message)
+    },
+  })
+
+  if (plano.isLoading || treinos.isLoading) return <Loading />
+  const falha = plano.isError ? plano : treinos.isError ? treinos : null
+  if (falha || !plano.data || !treinos.data)
+    return <ErrorState message={toApiError(falha?.error).message} onRetry={() => (falha ?? plano).refetch()} />
+
+  if (!plano.data.pendente_revisao)
+    return (
+      <View className="flex-1 justify-center bg-background p-6 dark:bg-background-dark">
+        <EmptyState
+          icon={Sparkles}
+          title="Plano já revisado"
+          message="Este plano já foi salvo ou descartado."
+          action={<Button title="Ver meus treinos" onPress={() => navigation.navigate('Tabs', { screen: 'Treinos' })} />}
+        />
+      </View>
+    )
+
+  const ocupado = salvar.isPending || descartar.isPending
+  const redefinicao = !!plano.data.plano_anterior_id
+
+  return (
+    <View className="flex-1 bg-background dark:bg-background-dark">
+      <ScrollView contentContainerStyle={{ padding: 24, gap: 20, paddingBottom: 200 }}>
+        <View className="gap-2">
+          <Text className="font-bold text-3xl text-ink dark:text-ink-dark">Revise seu plano</Text>
+          <Text className="font-medium text-base text-muted dark:text-muted-dark">Confira os treinos antes de salvar. Você pode trocar exercícios agora ou depois.</Text>
+        </View>
+
+        <MotivoVolume fator={plano.data.fator_volume} motivos={plano.data.motivos_recuperacao} />
+
+        {treinos.data.map((t) => (
+          <View key={t.id} className="gap-3">
+            <View className="gap-1">
+              <SectionHeader title={t.nome} />
+              <Text className="font-semibold text-sm text-muted dark:text-muted-dark">
+                {MODALIDADE_LABEL[t.modalidade]} · {diasSemanaTexto(t.dias_semana)}
+              </Text>
+            </View>
+            {t.itens.map((item, i) => (
+              <ItemTreinoLinha
+                key={item.id}
+                item={item}
+                posicao={i + 1}
+                direita={
+                  <BotaoTrocar
+                    nome={item.exercicio.nome}
+                    onPress={() => {
+                      setErroTroca(null)
+                      setTroca({ itemId: item.id })
+                    }}
+                  />
+                }
+              />
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+
+      <View
+        style={{ paddingBottom: insets.bottom + 16 }}
+        className="absolute bottom-0 left-0 right-0 gap-3 border-t border-edge bg-background px-6 pt-3 dark:border-edge-dark dark:bg-background-dark"
+      >
+        {erro && <Text className="text-center font-semibold text-sm text-danger">{erro}</Text>}
+        <Button title="Salvar plano" onPress={() => salvar.mutate()} loading={salvar.isPending} disabled={ocupado} />
+        <Button title="Descartar" variant="secondary" onPress={() => setConfirmarDescarte(true)} disabled={ocupado} />
+      </View>
+
+      <TrocarExercicioSheet
+        contexto={troca ? { tipo: 'prescricao', prescricaoId: troca.itemId } : null}
+        salvando={trocar.isPending}
+        erro={erroTroca}
+        onEscolher={(e) => trocar.mutate(e.id)}
+        onFechar={() => setTroca(null)}
+      />
+      <ConfirmSheet
+        visible={confirmarDescarte}
+        danger
+        title="Descartar plano"
+        message={redefinicao ? 'Descartar este plano? Esta redefinição será contada mesmo descartando.' : 'Descartar este plano?'}
+        confirmLabel="Descartar"
+        loading={descartar.isPending}
+        onConfirm={() => descartar.mutate()}
+        onClose={() => setConfirmarDescarte(false)}
+      />
+    </View>
   )
 }

@@ -7,6 +7,8 @@ export type StatusSessao = 'EM_ANDAMENTO' | 'FINALIZADA' | 'DESCARTADA'
 export interface ItemSnapshot {
   prescricao_id: string | null
   exercicio_id: string
+  /** Troca livre: o exercício planejado antes da primeira troca; null quando o item está no original. */
+  exercicio_original_id?: string | null
   nome: string
   metrica: Metrica
   ordem: number
@@ -52,8 +54,19 @@ export interface Sessao {
 
 export type SerieRequest = Omit<Serie, 'prescricao_id'> & { prescricao_id?: string | null }
 
+/** POST /sessoes/{id}/substituicoes */
+export interface SubstituicaoSessaoRequest {
+  exercicio_original_id: string
+  exercicio_id: string
+  aplicar_no_treino: boolean
+  /** F7: troca feita sem conexão; o servidor confere só a estrutura e aplica no treino em melhor esforço. */
+  offline?: boolean
+}
+
 export interface ResumoSessao {
   sessao: Sessao
+  /** Só no app (F7): resumo calculado no aparelho, de uma sessão finalizada sem conexão e ainda na fila. */
+  local?: boolean
   volume_total_kg: number
   series_concluidas: number
   exercicios_feitos: number

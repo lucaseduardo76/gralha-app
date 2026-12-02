@@ -5,6 +5,10 @@ export type Equipamento = 'peso_corporal' | 'halteres' | 'barra' | 'maquina' | '
 export type Metrica = 'peso_reps' | 'distancia_tempo' | 'sustentacao'
 export type OrigemPlano = 'gerado_automatico' | 'manual'
 export type RegiaoCorpo = 'ombros' | 'cotovelos' | 'joelhos' | 'quadris' | 'coluna'
+/** Fase de uma região com lesão ativa (F5): define o que o plano gerado faz com ela. */
+export type FaseLesao = 'fortalecimento' | 'reintroducao' | 'liberado' | 'pausada'
+/** Papel de um exercício para uma região: piora, fortalece ou é a versão segura de um movimento. */
+export type PapelExercicioLesao = 'agrava' | 'fortalece' | 'variacao_segura'
 
 /** GET /usuarios/me */
 export interface Perfil {
@@ -42,6 +46,8 @@ export interface Exercicio {
   modalidades: Modalidade[]
   equipamentos: Equipamento[]
   conflitos_lesao: RegiaoCorpo[]
+  /** Papel do exercício para cada região (os de `agrava` são os mesmos de conflitos_lesao). */
+  papeis_lesao: { regiao_corpo: RegiaoCorpo; papel: PapelExercicioLesao }[]
   instrucoes: string | null
   /** false = desativado do catálogo (some da busca, continua em treinos e históricos). */
   ativo: boolean
@@ -112,6 +118,25 @@ export type MetricaLabel = Record<Metrica, string>
 export const METRICA_LABEL: MetricaLabel = { peso_reps: 'Carga e repetições', distancia_tempo: 'Distância e tempo', sustentacao: 'Sustentação (tempo)' }
 
 export const REGIAO_LABEL: Record<RegiaoCorpo, string> = { ombros: 'Ombros', cotovelos: 'Cotovelos', joelhos: 'Joelhos', quadris: 'Quadris', coluna: 'Coluna' }
+
+/** GET /usuarios/me/lesoes/fases (só lesões ativas). */
+export interface FaseRegiao {
+  regiao_corpo: RegiaoCorpo
+  fase: FaseLesao
+  fase_desde: string
+  /** Até 4, o mais recente primeiro. */
+  ultimos_checkins: { nivel_dor: number; created_at: string }[]
+}
+
+/** Item da resposta de POST /sessoes/{id}/checkins-lesao. */
+export interface ResultadoCheckin {
+  regiao_corpo: RegiaoCorpo
+  fase_anterior: FaseLesao
+  fase_atual: FaseLesao
+  mudou: boolean
+  /** Dor ≥ 7: o app mostra o alerta para procurar um profissional. */
+  recomendar_profissional: boolean
+}
 
 /** POST/PUT /admin/exercicios */
 export interface ExercicioAdminRequest {

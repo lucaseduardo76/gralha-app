@@ -45,7 +45,7 @@ export function Grafico({ pontos, tipo, unidade, vazio }: { pontos: PontoGrafico
   const passoX = n > 1 ? areaL / (n - 1) : 0
   const x = (i: number) => (tipo === 'barras' ? MARGEM.esquerda + (areaL / n) * (i + 0.5) : MARGEM.esquerda + (n > 1 ? passoX * i : areaL / 2))
   const linhasGrade = [0, 0.5, 1].map((f) => base + (topo - base) * f)
-  const rotulosX = n <= 6 ? validos.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1]
+  const rotulosX = n <= 7 ? validos.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1]
   const larguraBarra = n ? Math.min(28, (areaL / n) * 0.6) : 0
 
   return (
