@@ -15,6 +15,7 @@ export const PREFIXOS_PERSISTIDOS = [
   'exercicio',
   'grupos-musculares',
   'lesoes-fases',
+  'treinos-substitutos',
 ] as const
 
 /** Quanto tempo o cache salvo vale; depois disso o app só mostra o que buscar de novo. */

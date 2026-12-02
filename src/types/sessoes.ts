@@ -59,6 +59,8 @@ export interface SubstituicaoSessaoRequest {
   exercicio_original_id: string
   exercicio_id: string
   aplicar_no_treino: boolean
+  /** F7: troca feita sem conexão; o servidor confere só a estrutura e aplica no treino em melhor esforço. */
+  offline?: boolean
 }
 
 export interface ResumoSessao {

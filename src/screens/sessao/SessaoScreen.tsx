@@ -14,6 +14,7 @@ import { toApiError } from '../../lib/api'
 import { SESSAO_LOCAL } from '../../lib/dadosLocais'
 import { adicionarNaFila, removerSessaoDaFila, temPendencias } from '../../lib/fila'
 import { resumoLocal, sessaoLocal } from '../../lib/sessao'
+import { substitutosOffline, trocarNaSessaoLocal } from '../../lib/trocaOffline'
 import { kg, parseNumero, resumoAlvos } from '../../lib/format'
 import { colors } from '../../lib/theme'
 import { uuid } from '../../lib/uuid'
@@ -135,7 +136,8 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
   const [sheet, setSheet] = useState<'finalizar' | 'descartar' | null>(null)
   const [descanso, setDescanso] = useState<{ fim: number; total: number } | null>(null)
   // Troca de exercício: o item da sessão e, depois da folha de substitutos, o escolhido (aguardando "Só hoje" × "Hoje e nas próximas").
-  const [troca, setTroca] = useState<{ item: ItemSnapshot; novo: Exercicio | null } | null>(null)
+  // `local`: sem conexão, os ids da lista pré-calculada (a troca vai pela fila).
+  const [troca, setTroca] = useState<{ item: ItemSnapshot; novo: Exercicio | null; local: string[] | null } | null>(null)
   const [erroTroca, setErroTroca] = useState<string | null>(null)
   const sujo = useRef(false)
   const fecharDescanso = useCallback(() => setDescanso(null), [])
@@ -303,8 +305,23 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
   })
 
   const trocar = useMutation({
-    mutationFn: (aplicarNoTreino: boolean) =>
-      substituirNaSessao(sessao!.id, { exercicio_original_id: troca!.item.exercicio_id, exercicio_id: troca!.novo!.id, aplicar_no_treino: aplicarNoTreino }),
+    mutationFn: async (aplicarNoTreino: boolean): Promise<Sessao> => {
+      const corpo = { exercicio_original_id: troca!.item.exercicio_id, exercicio_id: troca!.novo!.id, aplicar_no_treino: aplicarNoTreino }
+      // F7: sem conexão a troca vai pela fila (o servidor confere só a estrutura) e a sessão do aparelho já muda.
+      const semConexao = async () => {
+        await adicionarNaFila({ id: uuid(), tipo: 'substituir_exercicio', sessao_id: sessao!.id, corpo: { ...corpo, offline: true } })
+        const s = trocarNaSessaoLocal(sessao!, corpo.exercicio_original_id, troca!.novo!)
+        await AsyncStorage.setItem(SESSAO_LOCAL, JSON.stringify(s)).catch(() => {})
+        return s
+      }
+      if (troca!.local) return semConexao()
+      try {
+        return await substituirNaSessao(sessao!.id, corpo)
+      } catch (e) {
+        if (ehFalhaDeRede(e)) return semConexao()
+        throw e
+      }
+    },
     onSuccess: (s, aplicarNoTreino) => {
       const original = troca!.item.exercicio_id
       // Mantém o que foi digitado nos outros exercícios (pode não ter ido ao servidor ainda); o trocado perde as séries.
@@ -416,13 +433,21 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
             onAdicionar={() => adicionarSerie(item.exercicio_id)}
             onRemover={() => removerUltima(item.exercicio_id)}
             onTrocar={() => {
-              // A lista de substitutos e a troca vêm do servidor: sem conexão (ou com o treino ainda na fila), não dá.
-              if (pelaFila(sessao.id)) {
-                setAviso('Trocar exercício precisa de conexão. Você pode trocar depois, no detalhe do treino.')
+              setErroTroca(null)
+              if (!pelaFila(sessao.id)) return setTroca({ item, novo: null, local: null })
+              // F7: sem conexão, a lista vem dos substitutos pré-calculados da prescrição, guardados no aparelho.
+              const listas = queryClient.getQueryData<Record<string, string[]>>(['treinos-substitutos'])
+              const lista = item.prescricao_id ? listas?.[item.prescricao_id] : undefined
+              if (!lista) {
+                setAviso(
+                  item.prescricao_id
+                    ? 'A lista de substitutos deste treino ainda não foi baixada. Conecte-se uma vez com o app aberto para poder trocar sem internet.'
+                    : 'Este exercício entrou no treino depois do início. Para trocá-lo, conecte-se.',
+                )
                 return
               }
-              setErroTroca(null)
-              setTroca({ item, novo: null })
+              const ids = substitutosOffline(lista, item.exercicio_id, sessao.itens.map((i) => i.exercicio_id))
+              setTroca({ item, novo: null, local: ids })
             }}
           />
         ))}
@@ -435,7 +460,13 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
       </View>
 
       <TrocarExercicioSheet
-        contexto={troca && !troca.novo ? { tipo: 'sessao', sessaoId: sessao.id, exercicioId: troca.item.exercicio_id } : null}
+        contexto={
+          troca && !troca.novo
+            ? troca.local
+              ? { tipo: 'local', ids: troca.local }
+              : { tipo: 'sessao', sessaoId: sessao.id, exercicioId: troca.item.exercicio_id }
+            : null
+        }
         erro={erroTroca}
         onEscolher={escolherSubstituto}
         onFechar={() => setTroca(null)}
@@ -464,7 +495,11 @@ export function SessaoScreen({ route, navigation }: NativeStackScreenProps<AppSt
         visible={sheet === 'descartar'}
         danger
         title="Descartar treino"
-        message="As séries desta sessão serão apagadas e não contam nos resultados."
+        message={
+          sessao.itens.some((i) => i.exercicio_original_id)
+            ? 'As séries desta sessão serão apagadas e não contam nos resultados. Trocas feitas com "Hoje e nas próximas vezes" continuam no treino.'
+            : 'As séries desta sessão serão apagadas e não contam nos resultados.'
+        }
         confirmLabel="Descartar"
         loading={descartar.isPending}
         onConfirm={() => descartar.mutate()}

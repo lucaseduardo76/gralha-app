@@ -1,6 +1,8 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { useQuery } from '@tanstack/react-query'
 import { BookOpen, ChartColumn, ClipboardList, House, User, type LucideIcon } from 'lucide-react-native'
+import { getSubstitutosDosTreinos } from '../api/treinos'
 import { Loading, Screen } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -37,6 +39,9 @@ const tabIcon = (Icon: LucideIcon) =>
 
 function AppTabs() {
   const { palette } = useTheme()
+  // F7: substitutos pré-calculados dos treinos ativos, guardados para trocar exercício sem conexão. Observados aqui
+  // (sempre montado com login) para se atualizarem quando a fila envia algo ou o perfil e as lesões mudam.
+  useQuery({ queryKey: ['treinos-substitutos'], queryFn: getSubstitutosDosTreinos, staleTime: 5 * 60_000 })
   return (
     <Tabs.Navigator
       screenOptions={{

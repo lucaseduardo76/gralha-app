@@ -3,6 +3,7 @@ import { CalendarDays, ChevronRight, Moon, Repeat, SearchX, ShieldAlert, Sparkle
 import { useState, type ReactNode } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { getSubstitutosNaSessao } from '../api/sessoes'
+import { exerciciosLocais } from '../lib/catalogoLocal'
 import { getSubstitutosDaPrescricao } from '../api/treinos'
 import { toApiError } from '../lib/api'
 import { diasSemanaTexto, resumoAlvos } from '../lib/format'
@@ -159,7 +160,11 @@ export function BotaoTrocar({ nome, onPress }: { nome: string; onPress: () => vo
 }
 
 /** De onde vem a troca: um item do treino ou um exercício da sessão em andamento. */
-export type ContextoTroca = { tipo: 'prescricao'; prescricaoId: string } | { tipo: 'sessao'; sessaoId: string; exercicioId: string }
+export type ContextoTroca =
+  | { tipo: 'prescricao'; prescricaoId: string }
+  | { tipo: 'sessao'; sessaoId: string; exercicioId: string }
+  /** F7: sem conexão, os ids já filtrados da lista pré-calculada; os dados vêm do catálogo do aparelho. */
+  | { tipo: 'local'; ids: string[] }
 
 /**
  * Folha para trocar um exercício por um substituto (RF09, RF14). A lista vem do planejamento do dia: mesma modalidade,
@@ -181,12 +186,19 @@ export function TrocarExercicioSheet({
 }) {
   const substitutos = useQuery({
     queryKey:
-      contexto?.tipo === 'sessao'
-        ? ['substitutos', 'sessao', contexto.sessaoId, contexto.exercicioId]
-        : ['substitutos', 'prescricao', contexto?.prescricaoId],
-    queryFn: () =>
-      contexto!.tipo === 'sessao' ? getSubstitutosNaSessao(contexto!.sessaoId, contexto!.exercicioId) : getSubstitutosDaPrescricao(contexto!.prescricaoId),
+      contexto?.tipo === 'local'
+        ? ['substitutos', 'local', ...contexto.ids]
+        : contexto?.tipo === 'sessao'
+          ? ['substitutos', 'sessao', contexto.sessaoId, contexto.exercicioId]
+          : ['substitutos', 'prescricao', contexto?.prescricaoId],
+    queryFn: () => {
+      const c = contexto!
+      if (c.tipo === 'local') return exerciciosLocais(c.ids)
+      return c.tipo === 'sessao' ? getSubstitutosNaSessao(c.sessaoId, c.exercicioId) : getSubstitutosDaPrescricao(c.prescricaoId)
+    },
     enabled: !!contexto,
+    // A lista local não depende de conexão.
+    networkMode: contexto?.tipo === 'local' ? 'always' : 'online',
   })
   // Decisão do Luís: ao escolher um substituto que usa uma região com lesão ativa, avisar antes de trocar.
   const fases = useFasesLesoes()

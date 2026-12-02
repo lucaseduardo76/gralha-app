@@ -62,6 +62,8 @@ export function IaQuestionarioScreen({ navigation, route }: NativeStackScreenPro
     onSuccess: (q) => {
       queryClient.setQueryData(['ia-questionario'], q)
       queryClient.invalidateQueries({ queryKey: ['lesoes-fases'] })
+      // Equipamentos e lesões mudam a lista de substitutos guardada para trocar sem conexão.
+      queryClient.invalidateQueries({ queryKey: ['treinos-substitutos'] })
       navigation.goBack()
     },
     onError: (e) => setErro(toApiError(e).message),

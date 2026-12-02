@@ -22,7 +22,7 @@ import { Button, Chip, SectionHeader } from './ui'
 
 /** Quando a fase muda, o plano da IA precisa ser gerado de novo para refletir a regra nova. */
 function invalidarDepoisDaFase(queryClient: ReturnType<typeof useQueryClient>) {
-  return Promise.all([['lesoes-fases'], ['treinos'], ['hoje']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  return Promise.all([['lesoes-fases'], ['treinos'], ['hoje'], ['treinos-substitutos']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
 /**

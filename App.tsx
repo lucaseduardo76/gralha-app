@@ -53,7 +53,7 @@ const persistOptions = {
 ligarEstadoDaRede()
 // F7: a fila de envio sincroniza ao abrir o app e quando a conexão volta; o que ela envia muda estas telas.
 aoSincronizar(() => {
-  for (const queryKey of [['hoje'], ['treinos'], ['treino'], ['semana'], ['recuperacao'], ['metas-volume'], ['perfil-resumo'], ['resultados'], ['lesoes-fases']])
+  for (const queryKey of [['hoje'], ['treinos'], ['treinos-substitutos'], ['treino'], ['semana'], ['recuperacao'], ['metas-volume'], ['perfil-resumo'], ['resultados'], ['lesoes-fases']])
     void queryClient.invalidateQueries({ queryKey })
 })
 ligarFila()
