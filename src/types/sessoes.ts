@@ -7,6 +7,8 @@ export type StatusSessao = 'EM_ANDAMENTO' | 'FINALIZADA' | 'DESCARTADA'
 export interface ItemSnapshot {
   prescricao_id: string | null
   exercicio_id: string
+  /** Troca livre: o exercício planejado antes da primeira troca; null quando o item está no original. */
+  exercicio_original_id?: string | null
   nome: string
   metrica: Metrica
   ordem: number

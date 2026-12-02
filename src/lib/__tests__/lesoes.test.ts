@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { alertaProfissional, ehFortalecimento, EXPLICACAO_FASE, faseMaisNovaQuePlano, FASE_LABEL, mensagemMudancaFase } from '../lesoes'
+import { alertaProfissional, avisoRegiaoLesionada, ehFortalecimento, EXPLICACAO_FASE, faseMaisNovaQuePlano, FASE_LABEL, mensagemMudancaFase, regioesLesionadasUsadas } from '../lesoes'
 import type { RegiaoCorpo } from '../../types/domain'
 
 describe('textos das fases', () => {
@@ -49,5 +49,29 @@ describe('faseMaisNovaQuePlano', () => {
     expect(faseMaisNovaQuePlano('2026-12-02T10:00:00Z', '2026-12-01T10:00:00Z')).toBe(true)
     expect(faseMaisNovaQuePlano('2026-11-30T10:00:00Z', '2026-12-01T10:00:00Z')).toBe(false)
     expect(faseMaisNovaQuePlano('2026-12-02T10:00:00Z', null)).toBe(false)
+  })
+})
+
+describe('aviso de região lesionada na troca', () => {
+  const ativas: ReadonlySet<RegiaoCorpo> = new Set(['joelhos', 'quadris'])
+
+  it('lista as regiões ativas que o exercício usa, com qualquer papel', () => {
+    expect(
+      regioesLesionadasUsadas(
+        [
+          { regiao_corpo: 'quadris', papel: 'fortalece' },
+          { regiao_corpo: 'joelhos', papel: 'variacao_segura' },
+          { regiao_corpo: 'ombros', papel: 'agrava' },
+        ],
+        ativas,
+      ),
+    ).toEqual(['joelhos', 'quadris'])
+    expect(regioesLesionadasUsadas([{ regiao_corpo: 'ombros', papel: 'fortalece' }], ativas)).toEqual([])
+    expect(regioesLesionadasUsadas(undefined, ativas)).toEqual([])
+  })
+
+  it('monta a frase no singular e no plural', () => {
+    expect(avisoRegiaoLesionada(['joelhos'])).toBe('Este exercício usa joelhos, que está com lesão ativa.')
+    expect(avisoRegiaoLesionada(['joelhos', 'quadris'])).toBe('Este exercício usa joelhos e quadris, que estão com lesão ativa.')
   })
 })

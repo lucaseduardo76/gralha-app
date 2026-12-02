@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronRight, Moon, Repeat, SearchX, Sparkles } from 'lucide-react-native'
-import type { ReactNode } from 'react'
+import { CalendarDays, ChevronRight, Moon, Repeat, SearchX, ShieldAlert, Sparkles } from 'lucide-react-native'
+import { useState, type ReactNode } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { getSubstitutosNaSessao } from '../api/sessoes'
 import { getSubstitutosDaPrescricao } from '../api/treinos'
 import { toApiError } from '../lib/api'
 import { diasSemanaTexto, resumoAlvos } from '../lib/format'
-import { ehFortalecimento } from '../lib/lesoes'
+import { avisoRegiaoLesionada, ehFortalecimento, regioesLesionadasUsadas } from '../lib/lesoes'
 import { listaDeMotivos, reducaoVolume } from '../lib/volume'
 import { colors } from '../lib/theme'
-import type { Exercicio, OrigemPlano } from '../types/domain'
+import { REGIAO_LABEL, type Exercicio, type OrigemPlano } from '../types/domain'
 import type { TreinoItem, TreinoResumo } from '../types/treinos'
 import { ExercicioMidia, miniaturaExercicio } from './ExercicioMidia'
 import { useFasesLesoes } from '../hooks/useFasesLesoes'
@@ -188,10 +188,43 @@ export function TrocarExercicioSheet({
       contexto!.tipo === 'sessao' ? getSubstitutosNaSessao(contexto!.sessaoId, contexto!.exercicioId) : getSubstitutosDaPrescricao(contexto!.prescricaoId),
     enabled: !!contexto,
   })
+  // Decisão do Luís: ao escolher um substituto que usa uma região com lesão ativa, avisar antes de trocar.
+  const fases = useFasesLesoes()
+  const ativas = new Set((fases.data ?? []).map((f) => f.regiao_corpo))
+  const [confirmar, setConfirmar] = useState<Exercicio | null>(null)
+  const escolher = (e: Exercicio) => (regioesLesionadasUsadas(e.papeis_lesao, ativas).length ? setConfirmar(e) : onEscolher(e))
+  const fechar = () => {
+    setConfirmar(null)
+    onFechar()
+  }
 
   return (
-    <BottomSheet visible={!!contexto} onClose={onFechar} title="Trocar exercício">
-      {substitutos.isLoading || salvando ? (
+    <BottomSheet visible={!!contexto} onClose={fechar} title="Trocar exercício">
+      {confirmar && !salvando ? (
+        <View className="gap-4">
+          <View className="flex-row gap-3 rounded-2xl bg-warning/15 p-4">
+            <ShieldAlert size={22} color={colors.warning} />
+            <View className="flex-1 gap-1">
+              <Text className="font-bold text-base text-ink dark:text-ink-dark">{confirmar.nome}</Text>
+              <Text className="font-medium text-sm text-ink dark:text-ink-dark">{avisoRegiaoLesionada(regioesLesionadasUsadas(confirmar.papeis_lesao, ativas))}</Text>
+            </View>
+          </View>
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <Button title="Escolher outro" variant="secondary" onPress={() => setConfirmar(null)} />
+            </View>
+            <View className="flex-1">
+              <Button
+                title="Trocar mesmo assim"
+                onPress={() => {
+                  setConfirmar(null)
+                  onEscolher(confirmar)
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      ) : substitutos.isLoading || salvando ? (
         <View className="h-40">
           <Loading />
         </View>
@@ -210,7 +243,7 @@ export function TrocarExercicioSheet({
           windowSize={5}
           renderItem={({ item: e }) => (
             <Pressable
-              onPress={() => onEscolher(e)}
+              onPress={() => escolher(e)}
               className="flex-row items-center gap-3 rounded-2xl bg-surface p-2 active:opacity-80 dark:bg-background-dark"
             >
               <ExercicioMidia uri={miniaturaExercicio(e)} tamanho={56} raio={12} iconeSize={22} />
@@ -221,6 +254,11 @@ export function TrocarExercicioSheet({
                 <Text className="font-medium text-xs text-muted dark:text-muted-dark" numberOfLines={1}>
                   {e.grupos_musculares.map((g) => g.nome).join(' · ')}
                 </Text>
+                {regioesLesionadasUsadas(e.papeis_lesao, ativas).length > 0 && (
+                  <Text className="font-semibold text-xs text-warning" numberOfLines={1}>
+                    Usa {regioesLesionadasUsadas(e.papeis_lesao, ativas).map((r) => REGIAO_LABEL[r].toLowerCase()).join(' e ')}
+                  </Text>
+                )}
               </View>
             </Pressable>
           )}

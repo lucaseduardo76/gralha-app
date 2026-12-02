@@ -49,3 +49,19 @@ export function ehFortalecimento(
 export function faseMaisNovaQuePlano(faseDesde: string, planoCriadoEm: string | null | undefined): boolean {
   return !!planoCriadoEm && new Date(faseDesde).getTime() > new Date(planoCriadoEm).getTime()
 }
+
+/** Regiões com lesão ativa que o exercício usa (qualquer papel), na ordem de REGIAO_LABEL. */
+export function regioesLesionadasUsadas(
+  papeis: { regiao_corpo: RegiaoCorpo; papel: PapelExercicioLesao }[] | undefined,
+  regioesAtivas: ReadonlySet<RegiaoCorpo>,
+): RegiaoCorpo[] {
+  const usadas = new Set((papeis ?? []).map((p) => p.regiao_corpo).filter((r) => regioesAtivas.has(r)))
+  return (Object.keys(REGIAO_LABEL) as RegiaoCorpo[]).filter((r) => usadas.has(r))
+}
+
+/** "Este exercício usa joelhos, que está com lesão ativa." / "... joelhos e quadris, que estão ..." */
+export function avisoRegiaoLesionada(regioes: RegiaoCorpo[]): string {
+  const nomes = regioes.map((r) => REGIAO_LABEL[r].toLowerCase())
+  const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0]
+  return `Este exercício usa ${lista}, ${nomes.length > 1 ? 'que estão' : 'que está'} com lesão ativa.`
+}
