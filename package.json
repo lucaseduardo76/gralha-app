@@ -7,15 +7,20 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@expo-google-fonts/urbanist": "^0.4.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/netinfo": "12.0.1",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/native": "^7.3.14",
     "@react-navigation/native-stack": "^7.18.6",
+    "@tanstack/query-async-storage-persister": "^5.108.4",
     "@tanstack/react-query": "^5.108.2",
+    "@tanstack/react-query-persist-client": "^5.108.4",
     "axios": "^1.18.1",
     "expo": "^58.0.26",
     "expo-font": "~58.0.12",
@@ -23,12 +28,14 @@
     "expo-linear-gradient": "~58.0.4",
     "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.14",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
     "jwt-decode": "^4.0.0",
     "lucide-react-native": "^1.27.0",
     "nativewind": "4.1.23",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-body-highlighter": "3.2.0",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-keyboard-controller": "1.22.7",
     "react-native-reanimated": "4.7.1",
@@ -39,8 +46,19 @@
     "tailwindcss": "^3.4.19"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "babel-preset-expo": "~58.0.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "modulePaths": [
+      "<rootDir>/node_modules/expo/node_modules"
+    ]
   }
 }

@@ -6,7 +6,7 @@ export interface UsuarioResumo {
   nome: string
 }
 
-/** POST /authentication/{register,login,google,refresh} — contrato em gralha-back/memoria/planos/plano-auth-propria.md. */
+/** POST /authentication/{register,login,refresh} — contrato em gralha-back/memoria/planos/plano-auth-propria.md. */
 export interface AuthResponse {
   token_type: 'Bearer'
   access_token: string

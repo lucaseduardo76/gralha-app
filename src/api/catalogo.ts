@@ -1,4 +1,6 @@
-import { api } from '../lib/api'
+import { onlineManager } from '@tanstack/react-query'
+import { api, toApiError } from '../lib/api'
+import { buscarNoCatalogoLocal, exercicioLocal } from '../lib/catalogoLocal'
 import type { Equipamento, Exercicio, ExercicioAdminRequest, GrupoMuscular } from '../types/domain'
 
 export interface FiltroExercicios {
@@ -7,13 +9,38 @@ export interface FiltroExercicios {
   equipamento?: Equipamento
 }
 
+/**
+ * F7: sem conexão (ou numa falha de rede) a consulta vem do catálogo guardado no aparelho. Erros de regra (4xx)
+ * continuam sendo erros.
+ */
+async function comCatalogoLocal<T>(online: () => Promise<T>, local: () => Promise<T>): Promise<T> {
+  if (!onlineManager.isOnline()) return local()
+  try {
+    return await online()
+  } catch (e) {
+    if (toApiError(e).status) throw e
+    return local()
+  }
+}
+
 export async function listarExercicios(filtro: FiltroExercicios): Promise<Exercicio[]> {
   // Catálogo completo: o filtro de lesão (RD02) é para montar treino, não para consultar o catálogo.
   const params = { ...filtro, q: filtro.q?.trim() || undefined, respeitar_lesoes: false }
-  return (await api.get<Exercicio[]>('/exercicios', { params })).data
+  return comCatalogoLocal(
+    async () => (await api.get<Exercicio[]>('/exercicios', { params })).data,
+    () => buscarNoCatalogoLocal(filtro),
+  )
 }
 
-export const getExercicio = async (id: string) => (await api.get<Exercicio>(`/exercicios/${id}`)).data
+export const getExercicio = (id: string) =>
+  comCatalogoLocal(
+    async () => (await api.get<Exercicio>(`/exercicios/${id}`)).data,
+    async () => {
+      const e = await exercicioLocal(id)
+      if (!e) throw { message: 'Este exercício ainda não está salvo no aparelho. Conecte-se para ver.' }
+      return e
+    },
+  )
 
 export const listarGruposMusculares = async () => (await api.get<GrupoMuscular[]>('/grupos-musculares')).data
 

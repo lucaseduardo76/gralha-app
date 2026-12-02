@@ -1,7 +1,7 @@
-import { useNavigation, type NavigationProp } from '@react-navigation/native'
+import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native'
 import { useQuery } from '@tanstack/react-query'
 import { ClipboardList, Plus, Sparkles } from 'lucide-react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native'
 import { listarTreinos } from '../../api/treinos'
 import { TreinoCard } from '../../components/treinos'
@@ -9,7 +9,7 @@ import { AppHeader, Button, EmptyState, ErrorState, Loading, Screen } from '../.
 import { toApiError } from '../../lib/api'
 import { diaSemanaHoje } from '../../lib/format'
 import { colors } from '../../lib/theme'
-import type { AppStackParams } from '../../navigation/types'
+import type { AppStackParams, TabsParams } from '../../navigation/types'
 import type { OrigemPlano } from '../../types/domain'
 
 type Aba = 'meus' | 'ia'
@@ -18,7 +18,12 @@ const ORIGEM: Record<Aba, OrigemPlano> = { meus: 'manual', ia: 'gerado_automatic
 /** "Meus treinos" e "Treinos da IA": a mesma lista, filtrada pela origem; as ações dependem de `editavel`. */
 export function TreinosScreen() {
   const navigation = useNavigation<NavigationProp<AppStackParams>>()
-  const [aba, setAba] = useState<Aba>('meus')
+  const abaPedida = useRoute<RouteProp<TabsParams, 'Treinos'>>().params?.aba
+  const [aba, setAba] = useState<Aba>(abaPedida ?? 'meus')
+  // A aba já montada não reinicia o estado: troca quando chega um pedido novo.
+  useEffect(() => {
+    if (abaPedida) setAba(abaPedida)
+  }, [abaPedida])
   const treinos = useQuery({ queryKey: ['treinos', ORIGEM[aba]], queryFn: () => listarTreinos(ORIGEM[aba]) })
   const hoje = diaSemanaHoje()
 

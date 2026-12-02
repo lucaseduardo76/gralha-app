@@ -42,7 +42,8 @@
         }
       ],
       "expo-status-bar",
-      "expo-image"
+      "expo-image",
+      "expo-sqlite"
     ],
     "extra": {
       "eas": {

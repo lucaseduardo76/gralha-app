@@ -79,6 +79,26 @@ export function diaSemanaHoje(agora = new Date()): number {
   return agora.getDay() === 0 ? 7 : agora.getDay()
 }
 
+/** Data local em AAAA-MM-DD (o formato de `de`/`ate` da API), sem passar por UTC. */
+export function dataIsoLocal(data: Date): string {
+  const mes = String(data.getMonth() + 1).padStart(2, '0')
+  const dia = String(data.getDate()).padStart(2, '0')
+  return `${data.getFullYear()}-${mes}-${dia}`
+}
+
+/** Segunda-feira da semana de `agora`, em AAAA-MM-DD (a semana do backend começa na segunda). */
+export function inicioDaSemana(agora = new Date()): string {
+  const segunda = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - (diaSemanaHoje(agora) - 1))
+  return dataIsoLocal(segunda)
+}
+
+/** "segunda às 09:00", no horário do aparelho. */
+export function diaEHora(data: Date): string {
+  const dia = DIA_SEMANA_LONGO[diaSemanaHoje(data)].toLowerCase()
+  const hora = `${String(data.getHours()).padStart(2, '0')}:${String(data.getMinutes()).padStart(2, '0')}`
+  return `${dia} às ${hora}`
+}
+
 /** "4 × 10 · 40 kg · descanso 90 s" a partir de alvos soltos. */
 export function resumoAlvos(a: {
   series_alvo: number | null
